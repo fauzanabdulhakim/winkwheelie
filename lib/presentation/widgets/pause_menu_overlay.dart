@@ -31,9 +31,10 @@ class PauseMenuOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       color: Colors.black54,
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+      child: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 360),
             child: Container(
@@ -159,6 +160,7 @@ class PauseMenuOverlay extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }

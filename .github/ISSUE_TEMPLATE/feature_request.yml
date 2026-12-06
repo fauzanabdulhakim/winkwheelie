@@ -1,0 +1,24 @@
+name: Permintaan Fitur
+description: Usulkan ide fitur baru, rintangan, cuaca, atau peningkatan UX untuk Wink Wheelie
+title: "[Fitur]: "
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Latar Belakang / Kebutuhan
+      description: Jelaskan masalah atau peluang peningkatan pengalaman bermain.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Usulan Solusi
+      description: Jelaskan bagaimana fitur yang diharapkan bekerja.
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Catatan Tambahan (Opsional)
+      description: Referensi visual, pertimbangan privasi on-device, atau alternatif lain.

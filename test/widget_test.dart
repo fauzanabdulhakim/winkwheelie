@@ -17,9 +17,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _InMemoryScoreRepo implements HighScoreRepository {
+  _InMemoryScoreRepo({this.disclosureAccepted = true});
+
   int _highScore = 3;
   double _sensitivity = 0.55;
   bool _muted = false;
+  bool disclosureAccepted;
 
   @override
   Future<int> getHighScore() async => _highScore;
@@ -46,12 +49,25 @@ class _InMemoryScoreRepo implements HighScoreRepository {
   Future<void> saveAudioMuted(bool muted) async {
     _muted = muted;
   }
+
+  @override
+  Future<bool> getCameraDisclosureAccepted() async => disclosureAccepted;
+
+  @override
+  Future<void> saveCameraDisclosureAccepted(bool accepted) async {
+    disclosureAccepted = accepted;
+  }
 }
 
 class _StubVisionRepo implements VisionTrackingRepository {
-  _StubVisionRepo({required this.livePreview});
+  _StubVisionRepo({
+    required this.livePreview,
+    this.permanentlyDenied = false,
+  });
 
   final bool livePreview;
+  final bool permanentlyDenied;
+  int openSettingsCalls = 0;
   final StreamController<BlinkSample> _controller =
       StreamController<BlinkSample>.broadcast();
 
@@ -68,6 +84,13 @@ class _StubVisionRepo implements VisionTrackingRepository {
         previewHeight: 1280,
       );
     }
+    if (permanentlyDenied) {
+      return const VisionSessionInfo(
+        state: VisionTrackingState.permissionDenied,
+        permanentlyDenied: true,
+        message: 'Izin kamera ditolak permanen.',
+      );
+    }
     return const VisionSessionInfo(
       state: VisionTrackingState.unavailable,
       message: 'Mode uji widget aktif',
@@ -76,6 +99,11 @@ class _StubVisionRepo implements VisionTrackingRepository {
 
   @override
   Future<void> stopTracking() async {}
+
+  @override
+  Future<void> openAppSettings() async {
+    openSettingsCalls++;
+  }
 
   Future<void> dispose() => _controller.close();
 }
@@ -213,6 +241,98 @@ void main() {
       await tester.pump();
       expect(viewModel.status, GameStatus.playing);
       expect(viewModel.score, 0);
+
+      viewModel.dispose();
+      await visionRepo.dispose();
+    },
+  );
+
+  testWidgets(
+    'Prominent Disclosure, dialog Kebijakan Privasi, tombol Pengaturan Permanently Denied, dan GameOver landscape bebas overflow',
+    (WidgetTester tester) async {
+      final _StubVisionRepo visionRepo = _StubVisionRepo(
+        livePreview: false,
+        permanentlyDenied: true,
+      );
+      final _InMemoryScoreRepo scoreRepo =
+          _InMemoryScoreRepo(disclosureAccepted: false);
+      final GameViewModel viewModel = GameViewModel(
+        engine: GameEngine(random: Random(9)),
+        blinkDetector: BlinkDetector(),
+        visionRepository: visionRepo,
+        highScoreRepository: scoreRepo,
+        audioRepository: _NoopAudioRepo(),
+      );
+
+      await viewModel.initialize();
+
+      // Uji pada layar landscape pendek + font besar (skenario ekstrem Edge-to-Edge API 36)
+      tester.view.physicalSize = const Size(640, 360);
+      tester.view.devicePixelRatio = 1.0;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.25;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        tester.platformDispatcher.clearTextScaleFactorTestValue();
+      });
+
+      await tester.pumpWidget(
+        WinkWheelieApp(
+          viewModelOverride: viewModel,
+          autoInitialize: false,
+        ),
+      );
+      await tester.pump();
+
+      // 1. Prominent Disclosure tampil di atas menu saat pertama kali dibuka
+      expect(find.byKey(const Key('camera_disclosure_card')), findsOneWidget);
+
+      // Setujui kamera -> langsung diarahkan ke sesi (yang mengembalikan permanentlyDenied)
+      await tester.ensureVisible(
+        find.byKey(const Key('accept_camera_disclosure_button')),
+      );
+      await tester.tap(
+        find.byKey(const Key('accept_camera_disclosure_button')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('camera_disclosure_card')), findsNothing);
+      expect(
+        find.byKey(const Key('open_camera_settings_button')),
+        findsOneWidget,
+      );
+
+      // 2. Ketuk tombol Pengaturan Izin Kamera -> memanggil native openAppSettings
+      await tester.ensureVisible(
+        find.byKey(const Key('open_camera_settings_button')),
+      );
+      await tester.tap(find.byKey(const Key('open_camera_settings_button')));
+      await tester.pump();
+      expect(visionRepo.openSettingsCalls, 1);
+
+      // 3. Ketuk tombol Kebijakan Privasi -> dialog Kebijakan Privasi tampil
+      await tester.ensureVisible(find.byKey(const Key('privacy_policy_button')));
+      await tester.tap(find.byKey(const Key('privacy_policy_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('privacy_policy_dialog')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('close_privacy_dialog_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('privacy_policy_dialog')), findsNothing);
+
+      // 4. Masuk ke Game Over pada landscape 640x360 -> harus 100% bebas RenderFlex overflow
+      viewModel.startGame();
+      viewModel.engine.injectObstaclesForTesting(<ObstacleEntity>[
+        const ObstacleEntity(
+          id: 5,
+          type: ObstacleType.trafficCone,
+          x: GameConfig.runnerX + 8.0,
+          groundY: GameConfig.groundY,
+        ),
+      ]);
+      viewModel.tick(0.016);
+      await tester.pump();
+      expect(find.text('GAME OVER'), findsOneWidget);
 
       viewModel.dispose();
       await visionRepo.dispose();

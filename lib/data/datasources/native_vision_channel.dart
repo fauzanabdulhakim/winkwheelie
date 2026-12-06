@@ -34,6 +34,7 @@ class NativeVisionChannel {
       if (stateName == 'permissionDenied') {
         return VisionSessionInfo(
           state: VisionTrackingState.permissionDenied,
+          permanentlyDenied: raw['permanentlyDenied'] == true,
           message: raw['message']?.toString() ??
               'Izin kamera ditolak. Gunakan mode ketuk layar.',
         );
@@ -83,6 +84,17 @@ class NativeVisionChannel {
       // Aman diabaikan pada lingkungan uji / platform tanpa bridge native
     } on PlatformException {
       // Abaikan error saat shutdown agar tidak mengganggu navigasi
+    }
+  }
+
+  /// Membuka halaman Pengaturan Aplikasi Android untuk mengelola izin kamera.
+  Future<void> openAppSettings() async {
+    try {
+      await _controlChannel.invokeMethod<void>('openAppSettings');
+    } on MissingPluginException {
+      // Aman diabaikan pada lingkungan uji / platform tanpa bridge native
+    } on PlatformException {
+      // Abaikan error jika intent pengaturan tidak tersedia
     }
   }
 

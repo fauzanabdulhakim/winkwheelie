@@ -40,6 +40,7 @@ class GameViewModel extends ChangeNotifier {
   bool _blinkControlEnabled = true;
   bool _isAudioMuted = false;
   bool _flipCameraHorizontal = false;
+  bool _needsCameraDisclosure = false;
   int _lastBlinkPulseCount = 0;
   bool _disposed = false;
 
@@ -58,13 +59,14 @@ class GameViewModel extends ChangeNotifier {
   bool get blinkControlEnabled => _blinkControlEnabled;
   bool get isAudioMuted => _isAudioMuted;
   bool get flipCameraHorizontal => _flipCameraHorizontal;
+  bool get needsCameraDisclosure => _needsCameraDisclosure;
   int get blinkPulseCount => _lastBlinkPulseCount;
 
   /// Bernilai `true` saat kontrol kedipan aktif dan kamera native memiliki preview siap tampil full-screen.
   bool get showArCameraBackground =>
       _blinkControlEnabled && _visionSession.hasLivePreview;
 
-  /// Memuat skor tertinggi, preferensi audio & sensitivitas, lalu memulai pelacakan kamera AR.
+  /// Memuat skor tertinggi, preferensi audio & sensitivitas, lalu memeriksa pengungkapan privasi kamera.
   Future<void> initialize() async {
     _highScore = await _highScoreRepository.getHighScore();
     final double savedSensitivity =
@@ -72,11 +74,42 @@ class GameViewModel extends ChangeNotifier {
     _blinkDetector.setSensitivity(savedSensitivity);
     _isAudioMuted = await _highScoreRepository.getAudioMuted();
     await _audioRepository.setMuted(_isAudioMuted);
+    final bool disclosureAccepted =
+        await _highScoreRepository.getCameraDisclosureAccepted();
+    _needsCameraDisclosure = !disclosureAccepted;
     _safeNotify();
 
-    if (_blinkControlEnabled) {
+    // Jangan langsung memicu dialog izin sistem Android saat cold start sebelum pengguna
+    // melihat Prominent Disclosure penggunaan kamera on-device.
+    if (_blinkControlEnabled && !_needsCameraDisclosure) {
       await startVisionTracking();
     }
+  }
+
+  /// Menyetujui pengungkapan privasi kamera lalu menyalakan mode AR & meminta izin sistem.
+  Future<void> acceptCameraDisclosureAndStart() async {
+    unawaited(_audioRepository.playButtonSfx());
+    _needsCameraDisclosure = false;
+    _blinkControlEnabled = true;
+    _safeNotify();
+    await _highScoreRepository.saveCameraDisclosureAccepted(true);
+    await startVisionTracking();
+  }
+
+  /// Menolak kamera saat onboarding awal dan langsung masuk ke Mode Ketuk Layar (tanpa kamera).
+  Future<void> declineCameraDisclosure() async {
+    unawaited(_audioRepository.playButtonSfx());
+    _needsCameraDisclosure = false;
+    _blinkControlEnabled = false;
+    _safeNotify();
+    await _highScoreRepository.saveCameraDisclosureAccepted(true);
+    await stopVisionTracking();
+  }
+
+  /// Membuka Pengaturan Aplikasi Android bila pengguna menolak izin kamera secara permanen.
+  Future<void> openCameraPermissionSettings() async {
+    unawaited(_audioRepository.playButtonSfx());
+    await _visionRepository.openAppSettings();
   }
 
   /// Menyalakan kamera native + MediaPipe Face Landmarker.
@@ -223,17 +256,24 @@ class GameViewModel extends ChangeNotifier {
   }
 
   /// Dipanggil saat aplikasi masuk latar belakang agar BGM dan kamera berhenti aman.
+  ///
+  /// Bila kamera sedang dalam fase `initializing` (mis. dialog izin sistem Android sedang
+  /// ditampilkan di atas Activity), pelacakan TIDAK dihentikan agar bebas dari race condition.
   Future<void> handleAppPaused() async {
     pauseGame();
     await _audioRepository.pauseBgm();
-    if (_blinkControlEnabled) {
+    if (_blinkControlEnabled &&
+        _visionSession.state != VisionTrackingState.initializing) {
       await stopVisionTracking();
     }
   }
 
   /// Dipanggil saat aplikasi kembali aktif di layar depan.
   Future<void> handleAppResumed() async {
-    if (_blinkControlEnabled) {
+    if (_blinkControlEnabled &&
+        !_needsCameraDisclosure &&
+        _visionSession.state != VisionTrackingState.initializing &&
+        _visionSession.state != VisionTrackingState.running) {
       await startVisionTracking();
     }
   }

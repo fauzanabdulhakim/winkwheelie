@@ -23,6 +23,11 @@ class NativeVisionRepository implements VisionTrackingRepository {
   }
 
   @override
+  Future<void> openAppSettings() {
+    return _channel.openAppSettings();
+  }
+
+  @override
   Stream<BlinkSample> get blinkSamples {
     _broadcastStream ??= _channel.receiveBlinkSamples().asBroadcastStream();
     return _broadcastStream!;

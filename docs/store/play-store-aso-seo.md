@@ -24,8 +24,8 @@
 #### 2) Deskripsi Singkat / Short Description *(Maks. 80 karakter)*
 - **Rekomendasi Utama (76 karakter):**
   `Kedipkan mata untuk lompat! Game sepeda AR seru tanpa sentuh & bikin nagih.`
-- **Alternatif A/B Test (78 karakter):**
-  `Main sepeda pakai kedipan mata! Game AR unik, cepat, gratis & aman di kamera.`
+- **Alternatif A/B Test (76 karakter):**
+  `Main sepeda pakai kedipan mata! Game AR unik, cepat, offline & aman di HP.`
 
 #### 3) Deskripsi Lengkap / Full Description *(Maks. 4.000 karakter — ~2.200 karakter optimal)*
 
@@ -34,7 +34,7 @@
 
 Wink Wheelie adalah game arkade AR (Augmented Reality) 2D endless runner unik yang mengubah kedipan mata Anda menjadi tombol lompat! Menggunakan teknologi pelacakan wajah real-time MediaPipe langsung di perangkat Anda, setiap kedipan mata akan membuat karakter pesepeda helm merah melakukan aksi wheelie dan melompati rintangan di jalan.
 
-Sangat cocok dimainkan santai, adu skor tertinggi bersama teman, maupun direkam untuk tantangan seru di TikTok, Instagram Reels, dan YouTube Shorts!
+Sangat cocok dimainkan santai, adu skor tertinggi bersama teman, maupun direkam untuk tantangan video pendek seru bersama keluarga dan sahabat!
 
 ✨ FITUR UNGGULAN WINK WHEELIE:
 • 👁️ Kontrol Kedipan Mata Real-Time (AR Mode)
@@ -81,7 +81,7 @@ Siap menguji seberapa cepat refleks kedipan mata Anda? Unduh Wink Wheelie sekara
 
 Wink Wheelie turns every real-time eye blink into an energetic bicycle wheelie jump. Powered by ultra-fast on-device MediaPipe face tracking, your front camera becomes the live sky backdrop as your red-helmet cyclist pedals, jumps, and lands over fun road obstacles.
 
-Perfect for quick arcade sessions, competing for high scores with friends, or recording hilarious blink-challenge videos for TikTok, Reels, and YouTube Shorts!
+Perfect for quick arcade sessions, competing for high scores with friends, or recording hilarious blink-challenge short videos to share with friends!
 
 ✨ KEY FEATURES:
 • 👁️ Ultra-Low Latency AR Blink Controls
@@ -159,4 +159,6 @@ Gunakan teks headline besar, kontras tinggi (font bold putih + stroke/shadow gel
 3. **Eksperimen Store Listing (A/B Testing):**
    - Jalankan *Store Listing Experiment* di Play Console selama 14 hari untuk menguji 2 variasi **Short Description** dan 2 variasi **Slide 1 Screenshot** (wajah tersenyum vs fokus berkedip) guna memaksimalkan *install conversion rate*.
 4. **Strategi Viral Organik (Zero-Budget User Acquisition):**
-   - Game berbasis kedipan mata sangat ideal untuk konten video pendek (*"Tantangan Jangan Kedip vs Kedip Cepat di Wink Wheelie"* di TikTok/Reels/Shorts) karena ekspresi wajah pemain langsung terekam secara alami di layar game!
+   - Game berbasis kedipan mata sangat ideal untuk konten video pendek (*"Tantangan Jangan Kedip vs Kedip Cepat di Wink Wheelie"*) karena ekspresi wajah pemain langsung terekam secara alami di layar game!
+5. **URL Kebijakan Privasi Siap Pakai (GitHub Pages):**
+   - `https://fauzanabdulhakim.github.io/winkwheelie/privacy-policy.html` (bersumber dari `docs/privacy-policy.html` & `PRIVACY_POLICY.md`).

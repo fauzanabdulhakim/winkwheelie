@@ -4,12 +4,14 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Matrix
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.util.Size
 import android.view.Surface
+import android.view.WindowManager
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
@@ -26,6 +28,7 @@ import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker
 import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarkerResult
 import io.flutter.plugin.common.EventChannel
 import io.flutter.view.TextureRegistry
+import java.nio.ByteBuffer
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -37,6 +40,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - CameraX ImageAnalysis beresolusi ringan (320x240) dengan reusable Bitmap buffer
  *   mengalirkan frame ke MediaPipe Face Landmarker tanpa alokasi memori berulang (bebas GC spike).
  * - Hanya angka blendshape `eyeBlinkLeft` & `eyeBlinkRight` (~40 byte) yang dikirim ke Flutter.
+ * - Aman terhadap race condition multi-thread (`landmarkerLock`) & rotasi layar Android 15/16.
  */
 class FaceBlinkVisionManager(
     private val context: Context,
@@ -56,21 +60,37 @@ class FaceBlinkVisionManager(
     private val analysisExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val isRunning = AtomicBoolean(false)
     private val isStarting = AtomicBoolean(false)
+    private val landmarkerLock = Any()
 
     private var eventSink: EventChannel.EventSink? = null
     private var textureEntry: TextureRegistry.SurfaceTextureEntry? = null
     private var previewSurface: Surface? = null
     private var cameraProvider: ProcessCameraProvider? = null
+    private var previewUseCase: Preview? = null
+    private var imageAnalysisUseCase: ImageAnalysis? = null
     private var faceLandmarker: FaceLandmarker? = null
+    private var lastDisplayWidth: Int = PREVIEW_TARGET_WIDTH
+    private var lastDisplayHeight: Int = PREVIEW_TARGET_HEIGHT
 
     // Buffer bitmap yang dipakai ulang di single-thread analysisExecutor untuk mencegah GC spike
     private var reusableRawBitmap: Bitmap? = null
     private var reusableOrientedBitmap: Bitmap? = null
     private var reusableCanvas: Canvas? = null
+    private var reusableRowBuffer: ByteArray? = null
+    private var reusableCompactBuffer: ByteBuffer? = null
     private val transformMatrix = Matrix()
 
     fun setEventSink(sink: EventChannel.EventSink?) {
         eventSink = sink
+    }
+
+    /**
+     * Memperbarui target rotasi CameraX saat orientasi layar atau ukuran jendela berubah (landscape/tablet).
+     */
+    fun updateDisplayRotation() {
+        val rotation = getCurrentDisplayRotation()
+        previewUseCase?.targetRotation = rotation
+        imageAnalysisUseCase?.targetRotation = rotation
     }
 
     /**
@@ -85,8 +105,8 @@ class FaceBlinkVisionManager(
                 mapOf(
                     "state" to "running",
                     "textureId" to textureEntry!!.id(),
-                    "previewWidth" to PREVIEW_TARGET_WIDTH,
-                    "previewHeight" to PREVIEW_TARGET_HEIGHT,
+                    "previewWidth" to lastDisplayWidth,
+                    "previewHeight" to lastDisplayHeight,
                 )
             )
             return
@@ -109,6 +129,11 @@ class FaceBlinkVisionManager(
         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
         cameraProviderFuture.addListener(
             {
+                // Guard penting: batalkan pengikatan kamera jika stopTracking() dipanggil selama menunggu future
+                if (!isStarting.get()) {
+                    return@addListener
+                }
+
                 try {
                     val provider = cameraProviderFuture.get()
                     cameraProvider = provider
@@ -117,6 +142,8 @@ class FaceBlinkVisionManager(
                     textureEntry = entry
                     val surfaceTexture = entry.surfaceTexture()
                     surfaceTexture.setDefaultBufferSize(PREVIEW_TARGET_WIDTH, PREVIEW_TARGET_HEIGHT)
+
+                    val displayRotation = getCurrentDisplayRotation()
 
                     val previewResolutionSelector = ResolutionSelector.Builder()
                         .setResolutionStrategy(
@@ -138,7 +165,9 @@ class FaceBlinkVisionManager(
 
                     val preview = Preview.Builder()
                         .setResolutionSelector(previewResolutionSelector)
+                        .setTargetRotation(displayRotation)
                         .build()
+                    previewUseCase = preview
 
                     preview.setSurfaceProvider { request ->
                         val size = request.resolution
@@ -156,9 +185,11 @@ class FaceBlinkVisionManager(
 
                     val imageAnalysis = ImageAnalysis.Builder()
                         .setResolutionSelector(analysisResolutionSelector)
+                        .setTargetRotation(displayRotation)
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                         .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                         .build()
+                    imageAnalysisUseCase = imageAnalysis
 
                     imageAnalysis.setAnalyzer(analysisExecutor) { imageProxy ->
                         analyzeFrame(imageProxy)
@@ -184,12 +215,14 @@ class FaceBlinkVisionManager(
                     )
 
                     val resolvedSize = preview.resolutionInfo?.resolution
-                    val sensorRotation = camera.cameraInfo.sensorRotationDegrees
+                    val relativeRotation = camera.cameraInfo.getSensorRotationDegrees(displayRotation)
                     val rawW = resolvedSize?.width ?: PREVIEW_TARGET_WIDTH
                     val rawH = resolvedSize?.height ?: PREVIEW_TARGET_HEIGHT
-                    val isRotated = sensorRotation == 90 || sensorRotation == 270
+                    val isRotated = relativeRotation == 90 || relativeRotation == 270
                     val displayW = if (isRotated) rawH else rawW
                     val displayH = if (isRotated) rawW else rawH
+                    lastDisplayWidth = displayW
+                    lastDisplayHeight = displayH
 
                     isRunning.set(true)
                     isStarting.set(false)
@@ -213,7 +246,7 @@ class FaceBlinkVisionManager(
     }
 
     /**
-     * Menghentikan kamera dan membebaskan resource tanpa merusak executor.
+     * Menghentikan kamera dan membebaskan resource secara aman terhadap thread analisis.
      */
     fun stopTracking() {
         isRunning.set(false)
@@ -223,12 +256,19 @@ class FaceBlinkVisionManager(
         } catch (e: Exception) {
             Log.w(TAG, "Peringatan saat unbind CameraX: ${e.message}")
         }
-        try {
-            faceLandmarker?.close()
-        } catch (e: Exception) {
-            Log.w(TAG, "Peringatan saat menutup FaceLandmarker: ${e.message}")
+        previewUseCase = null
+        imageAnalysisUseCase = null
+
+        // Sinkronisasi penutupan FaceLandmarker agar tidak pernah bentrok dengan detectAsync() (bebas SIGSEGV)
+        synchronized(landmarkerLock) {
+            try {
+                faceLandmarker?.close()
+            } catch (e: Exception) {
+                Log.w(TAG, "Peringatan saat menutup FaceLandmarker: ${e.message}")
+            }
+            faceLandmarker = null
         }
-        faceLandmarker = null
+
         previewSurface?.release()
         previewSurface = null
         textureEntry?.release()
@@ -246,12 +286,28 @@ class FaceBlinkVisionManager(
             reusableOrientedBitmap?.recycle()
             reusableOrientedBitmap = null
             reusableCanvas = null
+            reusableRowBuffer = null
+            reusableCompactBuffer = null
         }
         analysisExecutor.shutdown()
     }
 
+    private fun getCurrentDisplayRotation(): Int {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                context.display?.rotation ?: Surface.ROTATION_0
+            } else {
+                @Suppress("DEPRECATION")
+                val wm = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+                @Suppress("DEPRECATION")
+                wm?.defaultDisplay?.rotation ?: Surface.ROTATION_0
+            }
+        } catch (_: Exception) {
+            Surface.ROTATION_0
+        }
+    }
+
     private fun initFaceLandmarker() {
-        faceLandmarker?.close()
         val baseOptions = BaseOptions.builder()
             .setModelAssetPath(MODEL_ASSET_PATH)
             .build()
@@ -272,12 +328,14 @@ class FaceBlinkVisionManager(
             }
             .build()
 
-        faceLandmarker = FaceLandmarker.createFromOptions(context, options)
+        synchronized(landmarkerLock) {
+            faceLandmarker?.close()
+            faceLandmarker = FaceLandmarker.createFromOptions(context, options)
+        }
     }
 
     private fun analyzeFrame(imageProxy: ImageProxy) {
-        val landmarker = faceLandmarker
-        if (!isRunning.get() || landmarker == null) {
+        if (!isRunning.get()) {
             imageProxy.close()
             return
         }
@@ -290,7 +348,7 @@ class FaceBlinkVisionManager(
 
             val rawBmp = ensureRawBitmap(width, height)
             imageProxy.use { proxy ->
-                rawBmp.copyPixelsFromBuffer(proxy.planes[0].buffer)
+                copyRgbaPlaneToBitmap(proxy, rawBmp, width, height)
             }
 
             val swapDims = rotationDegrees == 90 || rotationDegrees == 270
@@ -309,7 +367,12 @@ class FaceBlinkVisionManager(
             canvas.drawBitmap(rawBmp, transformMatrix, null)
 
             val mpImage = BitmapImageBuilder(orientedBmp).build()
-            landmarker.detectAsync(mpImage, frameTimeMs)
+            synchronized(landmarkerLock) {
+                val landmarker = faceLandmarker
+                if (isRunning.get() && landmarker != null) {
+                    landmarker.detectAsync(mpImage, frameTimeMs)
+                }
+            }
         } catch (e: Exception) {
             Log.w(TAG, "Gagal memproses frame kamera: ${e.message}")
             try {
@@ -317,6 +380,47 @@ class FaceBlinkVisionManager(
             } catch (_: Exception) {
             }
         }
+    }
+
+    /**
+     * Menyalin buffer RGBA dari CameraX ke Bitmap secara aman termasuk pada chipset dengan row padding.
+     */
+    private fun copyRgbaPlaneToBitmap(
+        proxy: ImageProxy,
+        target: Bitmap,
+        width: Int,
+        height: Int,
+    ) {
+        val plane = proxy.planes[0]
+        val buffer = plane.buffer
+        buffer.rewind()
+
+        val rowBytes = width * 4
+        val rowStride = plane.rowStride
+        if (rowStride == rowBytes) {
+            target.copyPixelsFromBuffer(buffer)
+            return
+        }
+
+        // Beberapa perangkat (MediaTek/Exynos) menambahkan padding per baris pada buffer RGBA
+        val totalBytes = rowBytes * height
+        val compact = reusableCompactBuffer?.takeIf { it.capacity() >= totalBytes }
+            ?: ByteBuffer.allocateDirect(totalBytes).also { reusableCompactBuffer = it }
+        compact.clear()
+
+        val rowBuf = reusableRowBuffer?.takeIf { it.size >= rowBytes }
+            ?: ByteArray(rowBytes).also { reusableRowBuffer = it }
+
+        for (y in 0 until height) {
+            val rowStart = y * rowStride
+            if (rowStart + rowBytes <= buffer.limit()) {
+                buffer.position(rowStart)
+                buffer.get(rowBuf, 0, rowBytes)
+                compact.put(rowBuf, 0, rowBytes)
+            }
+        }
+        compact.rewind()
+        target.copyPixelsFromBuffer(compact)
     }
 
     private fun ensureRawBitmap(width: Int, height: Int): Bitmap {

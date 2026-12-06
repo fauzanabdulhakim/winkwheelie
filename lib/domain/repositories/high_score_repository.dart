@@ -6,4 +6,6 @@ abstract interface class HighScoreRepository {
   Future<void> saveBlinkSensitivity(double sensitivity);
   Future<bool> getAudioMuted();
   Future<void> saveAudioMuted(bool muted);
+  Future<bool> getCameraDisclosureAccepted();
+  Future<void> saveCameraDisclosureAccepted(bool accepted);
 }

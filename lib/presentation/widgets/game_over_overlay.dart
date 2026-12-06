@@ -24,12 +24,14 @@ class GameOverOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       color: Colors.black.withValues(alpha: 0.62),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 370),
-          child: Container(
-            margin: const EdgeInsets.all(20),
-            padding: const EdgeInsets.all(24),
+      child: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 370),
+              child: Container(
+                padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
               color: AppTheme.cardDark,
               borderRadius: BorderRadius.circular(24),
@@ -129,9 +131,11 @@ class GameOverOverlay extends StatelessWidget {
                 ),
               ],
             ),
+            ),
           ),
         ),
       ),
+    ),
     );
   }
 }

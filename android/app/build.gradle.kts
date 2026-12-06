@@ -1,7 +1,18 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
-    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    // Plugin Gradle Flutter wajib diterapkan setelah plugin Android dan Kotlin.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// Muat konfigurasi penandatanganan rilis dari android/key.properties bila tersedia.
+// File key.properties dikecualikan dari Git melalui .gitignore demi keamanan kredensial.
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+val hasReleaseKeystore = keystorePropertiesFile.exists()
+if (hasReleaseKeystore) {
+    keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
 }
 
 android {
@@ -15,26 +26,55 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.zantech.winkwheelie"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         // MediaPipe tasks-vision 1.3.0 (dukungan penuh Android 16 KB page size) mensyaratkan minSdk 28
         minSdk = 28
         targetSdk = flutter.targetSdkVersion
-        // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
-        // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
-        // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
-        // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                val storeFilePath = keystoreProperties.getProperty("storeFile")
+                require(!storeFilePath.isNullOrBlank()) {
+                    "Properti 'storeFile' wajib diisi pada android/key.properties"
+                }
+                storeFile = file(storeFilePath)
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Gunakan Upload Keystore rilis dari android/key.properties; fallback ke debug hanya untuk uji lokal.
+            signingConfig = if (hasReleaseKeystore) {
+                signingConfigs.getByName("release")
+            } else {
+                logger.warn(
+                    "PERINGATAN: android/key.properties belum ditemukan. " +
+                        "Build release ditandatangani dengan debug key (TIDAK dapat diunggah ke Google Play). " +
+                        "Salin android/key.properties.example menjadi android/key.properties sebelum rilis produksi."
+                )
+                signingConfigs.getByName("debug")
+            }
+
+            // Aktifkan optimasi R8 & resource shrinking secara eksplisit bersama aturan MediaPipe
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+
+            // Sertakan tabel simbol debug native (.so) ke dalam AAB agar Google Play Console tidak menampilkan peringatan
+            ndk {
+                debugSymbolLevel = "SYMBOL_TABLE"
+            }
         }
     }
 

@@ -1,0 +1,42 @@
+name: Laporan Bug
+description: Laporkan crash, bug gameplay, atau kendala kamera AR pada Wink Wheelie
+title: "[Bug]: "
+labels: ["bug", "needs-triage"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Deskripsi Bug
+      description: Jelaskan secara singkat dan jelas masalah yang terjadi.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Langkah Reproduksi
+      description: Tuliskan langkah-langkah untuk memicu bug ini.
+      placeholder: |
+        1. Buka aplikasi Wink Wheelie
+        2. Aktifkan Kontrol Kedipan Mata (AR)
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Perangkat & Versi Android/iOS
+      placeholder: "Contoh: Samsung Galaxy A55, Android 15 (API 35)"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versi Aplikasi
+      placeholder: "Contoh: v1.0.0+1"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log / Tangkapan Layar (Opsional)
+      description: Lampirkan log error atau screenshot bila tersedia.

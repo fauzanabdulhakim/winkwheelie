@@ -18,6 +18,7 @@ class VisionSessionInfo {
     this.previewWidth = 480,
     this.previewHeight = 640,
     this.message,
+    this.permanentlyDenied = false,
   });
 
   final VisionTrackingState state;
@@ -25,6 +26,9 @@ class VisionSessionInfo {
   final int previewWidth;
   final int previewHeight;
   final String? message;
+
+  /// Bernilai `true` bila pengguna menolak izin kamera permanen ("Jangan tanya lagi").
+  final bool permanentlyDenied;
 
   bool get hasLivePreview =>
       state == VisionTrackingState.running && textureId != null;
@@ -37,6 +41,9 @@ abstract interface class VisionTrackingRepository {
 
   /// Menghentikan kamera & membebaskan sumber daya GPU/MediaPipe.
   Future<void> stopTracking();
+
+  /// Membuka halaman Pengaturan Aplikasi Android agar pengguna dapat mengaktifkan izin kamera.
+  Future<void> openAppSettings();
 
   /// Aliran data blendshape kedipan real-time dari native ke Dart (< 1 ms overhead).
   Stream<BlinkSample> get blinkSamples;

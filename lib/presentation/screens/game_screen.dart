@@ -11,6 +11,7 @@ import '../widgets/camera_ar_preview.dart';
 import '../widgets/game_hud_overlay.dart';
 import '../widgets/game_over_overlay.dart';
 import '../widgets/pause_menu_overlay.dart';
+import '../widgets/privacy_disclosure_dialogs.dart';
 import '../widgets/start_menu_overlay.dart';
 
 /// Layar utama Wink Wheelie yang menggabungkan:
@@ -54,8 +55,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive) {
+    if (state == AppLifecycleState.inactive) {
+      // Jeda gameplay bila sedang aktif tanpa mematikan sesi inisialisasi izin kamera OS
+      widget.viewModel.pauseGame();
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
       unawaited(widget.viewModel.handleAppPaused());
     } else if (state == AppLifecycleState.resumed) {
       unawaited(widget.viewModel.handleAppResumed());
@@ -139,6 +143,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                 onRetryCamera: () {
                                   unawaited(vm.startVisionTracking());
                                 },
+                                onOpenAppSettings: () {
+                                  unawaited(vm.openCameraPermissionSettings());
+                                },
                                 onFlipCamera: vm.toggleFlipCameraHorizontal,
                               ),
                             ),
@@ -149,25 +156,33 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                   ),
                 ),
 
-                // Lapisan 4: Overlay Menu sesuai status permainan
+                // Lapisan 4: Overlay Menu sesuai status permainan (dibungkus SafeArea untuk Edge-to-Edge API 36)
                 if (vm.status == GameStatus.ready)
-                  StartMenuOverlay(
-                    highScore: vm.highScore,
-                    sensitivity: vm.blinkSensitivity,
-                    blinkControlEnabled: vm.blinkControlEnabled,
-                    isAudioMuted: vm.isAudioMuted,
-                    blinkPulseCount: vm.blinkPulseCount,
-                    visionSession: vm.visionSession,
-                    onStartPressed: vm.startGame,
-                    onSensitivityChanged: (double value) {
-                      unawaited(vm.updateBlinkSensitivity(value));
-                    },
-                    onBlinkToggleChanged: (bool enabled) {
-                      unawaited(vm.setBlinkControlEnabled(enabled));
-                    },
-                    onAudioTogglePressed: () {
-                      unawaited(vm.toggleAudioMuted());
-                    },
+                  SafeArea(
+                    child: StartMenuOverlay(
+                      highScore: vm.highScore,
+                      sensitivity: vm.blinkSensitivity,
+                      blinkControlEnabled: vm.blinkControlEnabled,
+                      isAudioMuted: vm.isAudioMuted,
+                      blinkPulseCount: vm.blinkPulseCount,
+                      visionSession: vm.visionSession,
+                      onStartPressed: vm.startGame,
+                      onSensitivityChanged: (double value) {
+                        unawaited(vm.updateBlinkSensitivity(value));
+                      },
+                      onBlinkToggleChanged: (bool enabled) {
+                        unawaited(vm.setBlinkControlEnabled(enabled));
+                      },
+                      onAudioTogglePressed: () {
+                        unawaited(vm.toggleAudioMuted());
+                      },
+                      onOpenAppSettings: () {
+                        unawaited(vm.openCameraPermissionSettings());
+                      },
+                      onOpenPrivacyPolicy: () {
+                        unawaited(showPrivacyPolicyDialog(context));
+                      },
+                    ),
                   ),
 
                 if (vm.status == GameStatus.paused)
@@ -196,6 +211,20 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                     isNewHighScore: vm.isNewHighScore,
                     onRestartPressed: vm.restartGame,
                     onMenuPressed: vm.returnToMenu,
+                  ),
+
+                // Lapisan 5: Prominent Disclosure izin kamera pertama kali (Google Play User Data Policy)
+                if (vm.needsCameraDisclosure)
+                  CameraDisclosureOverlay(
+                    onAcceptCamera: () {
+                      unawaited(vm.acceptCameraDisclosureAndStart());
+                    },
+                    onDeclineCamera: () {
+                      unawaited(vm.declineCameraDisclosure());
+                    },
+                    onOpenPrivacyPolicy: () {
+                      unawaited(showPrivacyPolicyDialog(context));
+                    },
                   ),
               ],
             );

@@ -8,6 +8,8 @@ class LocalHighScoreRepository implements HighScoreRepository {
   static const String _highScoreKey = 'wink_wheelie_high_score';
   static const String _sensitivityKey = 'wink_wheelie_sensitivity';
   static const String _audioMutedKey = 'wink_wheelie_audio_muted';
+  static const String _cameraDisclosureKey =
+      'wink_wheelie_camera_disclosure_accepted';
 
   @override
   Future<int> getHighScore() async {
@@ -47,5 +49,17 @@ class LocalHighScoreRepository implements HighScoreRepository {
   Future<void> saveAudioMuted(bool muted) async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_audioMutedKey, muted);
+  }
+
+  @override
+  Future<bool> getCameraDisclosureAccepted() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_cameraDisclosureKey) ?? false;
+  }
+
+  @override
+  Future<void> saveCameraDisclosureAccepted(bool accepted) async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_cameraDisclosureKey, accepted);
   }
 }

@@ -1,7 +1,8 @@
 # Audit Teknis Mendalam & Strategi Migrasi Proyek AR: `game_blink_sparkAr`
 
+> **Catatan Arsip:** Dokumen ini adalah studi historis pra-migrasi dari repositori lama `game_blink_sparkAr` (Meta Spark AR). Proyek telah selesai dimigrasi penuh menjadi **Wink Wheelie** pada folder `winkwheelie` dengan package `com.zantech.winkwheelie`. Untuk audit kesiapan rilis Google Play Store terkini, lihat [`audit-kesiapan-play-store.md`](audit-kesiapan-play-store.md).  
 > **Tanggal Audit:** 2026 (berbasis inspeksi langsung sumber primer repositori dan verifikasi dokumentasi resmi terkini)  
-> **Target Repositori:** `D:\Data\projectMobile\game_blink_sparkAr`  
+> **Target Repositori Awal (Arsip):** `D:\Data\projectMobile\game_blink_sparkAr`  
 > **Artefak Utama yang Diaudit:** `blink-game-tutorial.arproj`, `scripts/script.js`, `scripts/tsconfig.json`, 8 aset PNG di `textures/`, `README.md`, `AGENTS.md`, dan `docs/agents/*`  
 > **Status Platform Asal:** **Dihentikan Permanen (End-of-Life)** — Meta Spark Studio, Meta Spark Player, dan Meta Spark Hub ditutup resmi sejak **14 Januari 2025**.
 

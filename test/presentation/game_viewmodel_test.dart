@@ -15,9 +15,12 @@ import 'package:wink_wheelie/presentation/viewmodels/game_viewmodel.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _FakeHighScoreRepository implements HighScoreRepository {
+  _FakeHighScoreRepository({this.storedDisclosureAccepted = true});
+
   int storedHighScore = 5;
   double storedSensitivity = 0.6;
   bool storedMuted = false;
+  bool storedDisclosureAccepted;
 
   @override
   Future<int> getHighScore() async => storedHighScore;
@@ -44,16 +47,29 @@ class _FakeHighScoreRepository implements HighScoreRepository {
   Future<void> saveAudioMuted(bool muted) async {
     storedMuted = muted;
   }
+
+  @override
+  Future<bool> getCameraDisclosureAccepted() async => storedDisclosureAccepted;
+
+  @override
+  Future<void> saveCameraDisclosureAccepted(bool accepted) async {
+    storedDisclosureAccepted = accepted;
+  }
 }
 
 class _FakeVisionRepository implements VisionTrackingRepository {
-  _FakeVisionRepository({required this.sessionToReturn});
+  _FakeVisionRepository({
+    required this.sessionToReturn,
+    this.startCompleter,
+  });
 
   VisionSessionInfo sessionToReturn;
+  Completer<VisionSessionInfo>? startCompleter;
   final StreamController<BlinkSample> controller =
       StreamController<BlinkSample>.broadcast();
   int startCount = 0;
   int stopCount = 0;
+  int openSettingsCount = 0;
 
   @override
   Stream<BlinkSample> get blinkSamples => controller.stream;
@@ -61,12 +77,20 @@ class _FakeVisionRepository implements VisionTrackingRepository {
   @override
   Future<VisionSessionInfo> startTracking() async {
     startCount++;
+    if (startCompleter != null) {
+      return startCompleter!.future;
+    }
     return sessionToReturn;
   }
 
   @override
   Future<void> stopTracking() async {
     stopCount++;
+  }
+
+  @override
+  Future<void> openAppSettings() async {
+    openSettingsCount++;
   }
 
   Future<void> dispose() => controller.close();
@@ -319,5 +343,100 @@ void main() {
       vm.dispose();
       await visionRepo.dispose();
     });
+
+    test(
+      'menampilkan Prominent Disclosure saat cold start pertama sebelum meminta kamera',
+      () async {
+        final _FakeHighScoreRepository scoreRepo =
+            _FakeHighScoreRepository(storedDisclosureAccepted: false);
+        final _FakeVisionRepository visionRepo = _FakeVisionRepository(
+          sessionToReturn: const VisionSessionInfo(
+            state: VisionTrackingState.running,
+            textureId: 9,
+          ),
+        );
+        final _SpyAudioRepository audioRepo = _SpyAudioRepository();
+
+        final GameViewModel vm = GameViewModel(
+          engine: GameEngine(random: Random(14)),
+          blinkDetector: BlinkDetector(),
+          visionRepository: visionRepo,
+          highScoreRepository: scoreRepo,
+          audioRepository: audioRepo,
+        );
+
+        await vm.initialize();
+
+        // Belum boleh memanggil startTracking sebelum pengguna menyetujui disclosure
+        expect(vm.needsCameraDisclosure, isTrue);
+        expect(visionRepo.startCount, 0);
+
+        await vm.acceptCameraDisclosureAndStart();
+        expect(vm.needsCameraDisclosure, isFalse);
+        expect(scoreRepo.storedDisclosureAccepted, isTrue);
+        expect(visionRepo.startCount, 1);
+        expect(vm.showArCameraBackground, isTrue);
+
+        vm.dispose();
+        await visionRepo.dispose();
+      },
+    );
+
+    test(
+      'mencegah race condition lifecycle saat dialog izin kamera OS sedang tampil (initializing)',
+      () async {
+        final Completer<VisionSessionInfo> permissionCompleter =
+            Completer<VisionSessionInfo>();
+        final _FakeHighScoreRepository scoreRepo = _FakeHighScoreRepository();
+        final _FakeVisionRepository visionRepo = _FakeVisionRepository(
+          sessionToReturn: const VisionSessionInfo(
+            state: VisionTrackingState.running,
+            textureId: 11,
+          ),
+          startCompleter: permissionCompleter,
+        );
+        final _SpyAudioRepository audioRepo = _SpyAudioRepository();
+
+        final GameViewModel vm = GameViewModel(
+          engine: GameEngine(random: Random(15)),
+          blinkDetector: BlinkDetector(),
+          visionRepository: visionRepo,
+          highScoreRepository: scoreRepo,
+          audioRepository: audioRepo,
+        );
+
+        final Future<void> initFuture = vm.initialize();
+        await Future<void>.delayed(Duration.zero);
+
+        expect(vm.visionSession.state, VisionTrackingState.initializing);
+        expect(visionRepo.startCount, 1);
+
+        // Simulasikan pause & resume selama dialog izin sistem berlangsung
+        await vm.handleAppPaused();
+        await vm.handleAppResumed();
+
+        // Tidak boleh menghentikan kamera atau memicu startTracking kedua!
+        expect(visionRepo.stopCount, 0);
+        expect(visionRepo.startCount, 1);
+
+        permissionCompleter.complete(
+          const VisionSessionInfo(
+            state: VisionTrackingState.running,
+            textureId: 11,
+          ),
+        );
+        await initFuture;
+
+        expect(vm.blinkControlEnabled, isTrue);
+        expect(vm.showArCameraBackground, isTrue);
+
+        // Buka pengaturan aplikasi saat permanentlyDenied diteruskan ke repository
+        await vm.openCameraPermissionSettings();
+        expect(visionRepo.openSettingsCount, 1);
+
+        vm.dispose();
+        await visionRepo.dispose();
+      },
+    );
   });
 }

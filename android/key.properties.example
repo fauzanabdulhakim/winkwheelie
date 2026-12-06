@@ -1,0 +1,16 @@
+# ==============================================================================
+# Contoh Konfigurasi Upload Keystore Rilis Google Play — Wink Wheelie
+# ==============================================================================
+# 1. Buat upload keystore (simpan di luar folder repositori agar aman):
+#    keytool -genkey -v -keystore C:\keys\winkwheelie-upload-keystore.jks \
+#      -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+#
+# 2. Salin file ini menjadi `android/key.properties` (sudah masuk .gitignore).
+# 3. Isi nilai di bawah sesuai kredensial keystore Anda.
+#    JANGAN PERNAH melakukan commit file `key.properties` maupun `.jks` ke Git!
+# ==============================================================================
+
+storePassword=GANTI_DENGAN_PASSWORD_KEYSTORE
+keyPassword=GANTI_DENGAN_PASSWORD_KEY
+keyAlias=upload
+storeFile=C:/keys/winkwheelie-upload-keystore.jks

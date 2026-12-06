@@ -1,0 +1,30 @@
+name: Flutter CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+
+jobs:
+  analyze-and-test:
+    name: Analisis Statis & Pengujian TDD
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ambil kode sumber
+        uses: actions/checkout@v4
+
+      - name: Siapkan Flutter SDK (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Pasang dependensi
+        run: flutter pub get
+
+      - name: Jalankan analisis statis (flutter analyze)
+        run: flutter analyze
+
+      - name: Jalankan seluruh pengujian unit & widget (flutter test)
+        run: flutter test --reporter expanded

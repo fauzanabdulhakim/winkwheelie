@@ -1,6 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Hanya meminta izin kamera (least privilege; tanpa mikrofon & tanpa unggah data wajah) -->
+    <!-- Hanya meminta izin kamera (least privilege; tanpa mikrofon, tanpa internet, tanpa unggah data wajah) -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Eksplisit required="false" agar perangkat tanpa kamera utama/autofocus (tablet/Chromebook) tetap didukung lewat Mode Ketuk -->
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.autofocus"
+        android:required="false" />
     <uses-feature
         android:name="android.hardware.camera.front"
         android:required="false" />
@@ -8,7 +15,8 @@
     <application
         android:label="Wink Wheelie"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false">
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -18,6 +18,8 @@ class StartMenuOverlay extends StatelessWidget {
     required this.onSensitivityChanged,
     required this.onBlinkToggleChanged,
     required this.onAudioTogglePressed,
+    this.onOpenAppSettings,
+    this.onOpenPrivacyPolicy,
   });
 
   final int highScore;
@@ -30,6 +32,8 @@ class StartMenuOverlay extends StatelessWidget {
   final ValueChanged<double> onSensitivityChanged;
   final ValueChanged<bool> onBlinkToggleChanged;
   final VoidCallback onAudioTogglePressed;
+  final VoidCallback? onOpenAppSettings;
+  final VoidCallback? onOpenPrivacyPolicy;
 
   @override
   Widget build(BuildContext context) {
@@ -222,29 +226,62 @@ class StartMenuOverlay extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: 6),
+                if (visionSession.permanentlyDenied &&
+                    onOpenAppSettings != null) ...<Widget>[
+                  OutlinedButton.icon(
+                    key: const Key('open_camera_settings_button'),
+                    onPressed: onOpenAppSettings,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.warning,
+                      side: BorderSide(
+                        color: AppTheme.warning.withValues(alpha: 0.6),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    icon: const Icon(Icons.settings_rounded, size: 18),
+                    label: const Text('Buka Pengaturan Izin Kamera'),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 ElevatedButton.icon(
                   key: const Key('start_game_button'),
                   onPressed: onStartPressed,
                   icon: const Icon(Icons.play_arrow_rounded, size: 24),
                   label: const Text('MULAI BERMAIN'),
                 ),
-                const SizedBox(height: 12),
-                const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: <Widget>[
-                    Icon(
-                      Icons.verified_user_outlined,
-                      size: 14,
-                      color: AppTheme.accentGreen,
+                const SizedBox(height: 10),
+                InkWell(
+                  key: const Key('privacy_policy_button'),
+                  onTap: onOpenPrivacyPolicy,
+                  borderRadius: BorderRadius.circular(10),
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 4, horizontal: 6),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        Icon(
+                          Icons.verified_user_outlined,
+                          size: 14,
+                          color: AppTheme.accentGreen,
+                        ),
+                        SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            'Privasi 100% di perangkat • Lihat Kebijakan Privasi',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.white60,
+                              decoration: TextDecoration.underline,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        'Privasi aman: deteksi wajah 100% di perangkat, tanpa unggah data.',
-                        style: TextStyle(fontSize: 11, color: Colors.white54),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ],
             ),

@@ -75,6 +75,7 @@ class ArBlinkStatusBar extends StatelessWidget {
     required this.closeThreshold,
     required this.onRetryCamera,
     required this.onFlipCamera,
+    this.onOpenAppSettings,
   });
 
   final VisionSessionInfo session;
@@ -82,6 +83,7 @@ class ArBlinkStatusBar extends StatelessWidget {
   final double closeThreshold;
   final VoidCallback onRetryCamera;
   final VoidCallback onFlipCamera;
+  final VoidCallback? onOpenAppSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -192,13 +194,18 @@ class ArBlinkStatusBar extends StatelessWidget {
               ] else if (session.state != VisionTrackingState.initializing) ...<Widget>[
                 const SizedBox(width: 6),
                 InkWell(
-                  onTap: onRetryCamera,
+                  onTap: (session.permanentlyDenied && onOpenAppSettings != null)
+                      ? onOpenAppSettings
+                      : onRetryCamera,
                   borderRadius: BorderRadius.circular(8),
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                     child: Text(
-                      'Coba Lagi',
-                      style: TextStyle(
+                      (session.permanentlyDenied && onOpenAppSettings != null)
+                          ? 'Pengaturan'
+                          : 'Coba Lagi',
+                      style: const TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
                         color: AppTheme.primary,
