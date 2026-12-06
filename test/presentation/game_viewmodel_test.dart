@@ -220,6 +220,11 @@ void main() {
       expect(audioRepo.bgmStarts, 1);
       expect(vm.engine.runner.isGrounded, isTrue);
 
+      // Saat mode Kedipan Mata ON, input tap manual/spasi harus diabaikan sepenuhnya
+      vm.triggerManualJump();
+      expect(vm.engine.runner.isGrounded, isTrue);
+      expect(audioRepo.jumpSfx, 0);
+
       visionRepo.controller.add(
         const BlinkSample(
           eyeBlinkLeft: 0.82,
@@ -433,6 +438,43 @@ void main() {
         // Buka pengaturan aplikasi saat permanentlyDenied diteruskan ke repository
         await vm.openCameraPermissionSettings();
         expect(visionRepo.openSettingsCount, 1);
+
+        vm.dispose();
+        await visionRepo.dispose();
+      },
+    );
+
+    test(
+      'prepareAppExit menjeda gameplay, menghentikan BGM, dan menutup kamera AR',
+      () async {
+        final _FakeHighScoreRepository scoreRepo = _FakeHighScoreRepository();
+        final _FakeVisionRepository visionRepo = _FakeVisionRepository(
+          sessionToReturn: const VisionSessionInfo(
+            state: VisionTrackingState.running,
+            textureId: 21,
+          ),
+        );
+        final _SpyAudioRepository audioRepo = _SpyAudioRepository();
+
+        final GameViewModel vm = GameViewModel(
+          engine: GameEngine(random: Random(16)),
+          blinkDetector: BlinkDetector(),
+          visionRepository: visionRepo,
+          highScoreRepository: scoreRepo,
+          audioRepository: audioRepo,
+        );
+
+        await vm.initialize();
+        vm.startGame();
+        expect(vm.status, GameStatus.playing);
+        expect(vm.showArCameraBackground, isTrue);
+
+        await vm.prepareAppExit();
+
+        expect(vm.status, GameStatus.paused);
+        expect(audioRepo.bgmStops, 1);
+        expect(visionRepo.stopCount, 1);
+        expect(vm.visionSession.state, VisionTrackingState.idle);
 
         vm.dispose();
         await visionRepo.dispose();

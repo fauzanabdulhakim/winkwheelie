@@ -91,13 +91,11 @@ class ArBlinkStatusBar extends StatelessWidget {
     final double blinkScore = latestSample.averageBlinkScore;
     final bool isBlinking = hasFace && blinkScore >= closeThreshold;
 
-    final String statusLabel = hasFace
-        ? 'AR Aktif'
+    final String? statusLabel = session.hasLivePreview
+        ? null
         : session.state == VisionTrackingState.initializing
-            ? 'Memuat AR...'
-            : session.hasLivePreview
-                ? 'Cari Wajah'
-                : 'Kamera Mati';
+            ? 'Memuat...'
+            : 'Kamera Mati';
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -130,19 +128,22 @@ class ArBlinkStatusBar extends StatelessWidget {
                   shape: BoxShape.circle,
                 ),
               ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  statusLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
+              if (statusLabel != null) ...<Widget>[
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    statusLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
-              ),
+              ] else
+                const Spacer(),
               if (hasFace && latestSample.inferenceLatencyMs > 0) ...<Widget>[
                 const SizedBox(width: 6),
                 Container(

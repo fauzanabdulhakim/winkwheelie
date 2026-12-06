@@ -244,8 +244,12 @@ class GameViewModel extends ChangeNotifier {
     _safeNotify();
   }
 
-  /// Memicu lompatan dari input sentuh (tap layar / tombol spasi) sebagai fallback responsif.
+  /// Memicu lompatan dari input sentuh (tap layar / tombol spasi) HANYA ketika
+  /// mode Kedipan Mata dalam keadaan nonaktif (Mode Ketuk Layar).
   void triggerManualJump() {
+    if (_blinkControlEnabled) {
+      return;
+    }
     if (_engine.status == GameStatus.ready) {
       startGame();
       return;
@@ -276,6 +280,14 @@ class GameViewModel extends ChangeNotifier {
         _visionSession.state != VisionTrackingState.running) {
       await startVisionTracking();
     }
+  }
+
+  /// Menghentikan seluruh sesi aktif (gameplay, audio, dan kamera AR) secara
+  /// bersih sebelum aplikasi ditutup setelah pengguna mengonfirmasi keluar.
+  Future<void> prepareAppExit() async {
+    pauseGame();
+    await _audioRepository.stopBgm();
+    await stopVisionTracking();
   }
 
   /// Dipanggil setiap frame oleh Flame Game loop untuk memajukan simulasi domain & memicu SFX.

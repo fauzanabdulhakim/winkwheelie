@@ -12,7 +12,6 @@ class GameHudOverlay extends StatelessWidget {
     required this.score,
     required this.highScore,
     required this.speedMultiplier,
-    required this.environmentLabel,
     required this.isAudioMuted,
     required this.onToggleMute,
     required this.onPausePressed,
@@ -21,7 +20,6 @@ class GameHudOverlay extends StatelessWidget {
   final int score;
   final int highScore;
   final double speedMultiplier;
-  final String environmentLabel;
   final bool isAudioMuted;
   final VoidCallback onToggleMute;
   final VoidCallback onPausePressed;
@@ -48,10 +46,6 @@ class GameHudOverlay extends StatelessWidget {
               _HudChip(
                 label: 'LAJU',
                 value: '${speedMultiplier.toStringAsFixed(1)}x',
-              ),
-              _HudChip(
-                label: 'SUASANA',
-                value: environmentLabel,
               ),
             ],
           ),

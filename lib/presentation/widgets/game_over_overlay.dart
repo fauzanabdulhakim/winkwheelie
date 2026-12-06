@@ -115,17 +115,16 @@ class GameOverOverlay extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 20),
-                ElevatedButton.icon(
+                ElevatedButton(
                   key: const Key('restart_game_button'),
                   onPressed: onRestartPressed,
-                  icon: const Icon(Icons.replay_rounded, size: 22),
-                  label: const Text('MAIN LAGI'),
+                  child: const Text('MAIN LAGI'),
                 ),
                 const SizedBox(height: 8),
                 TextButton(
                   onPressed: onMenuPressed,
                   child: const Text(
-                    'Menu & Kalibrasi Kedipan',
+                    'Kembali ke Menu Utama',
                     style: TextStyle(color: Colors.white70),
                   ),
                 ),

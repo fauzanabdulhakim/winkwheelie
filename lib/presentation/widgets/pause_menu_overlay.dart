@@ -126,14 +126,14 @@ class PauseMenuOverlay extends StatelessWidget {
                     ),
                   ],
                   const SizedBox(height: 10),
-                  ElevatedButton.icon(
+                  ElevatedButton(
                     key: const Key('resume_game_button'),
                     onPressed: onResumePressed,
-                    icon: const Icon(Icons.play_arrow_rounded),
-                    label: const Text('LANJUTKAN'),
+                    child: const Text('LANJUTKAN'),
                   ),
                   const SizedBox(height: 10),
-                  OutlinedButton.icon(
+                  OutlinedButton(
+                    key: const Key('pause_restart_button'),
                     onPressed: onRestartPressed,
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.white,
@@ -143,8 +143,7 @@ class PauseMenuOverlay extends StatelessWidget {
                         borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-                    icon: const Icon(Icons.replay_rounded),
-                    label: const Text('ULANGI'),
+                    child: const Text('ULANGI'),
                   ),
                   const SizedBox(height: 8),
                   TextButton(
