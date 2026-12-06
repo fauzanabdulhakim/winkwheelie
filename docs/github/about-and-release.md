@@ -1,7 +1,10 @@
 # GitHub Repository Metadata — Wink Wheelie
 
 ## Repository Name
-`wink-wheelie`
+`winkwheelie`
+
+## Repository URL
+`https://github.com/fauzanabdulhakim/winkwheelie`
 
 ## GitHub About (Description — max 350 chars)
 `Hands-free 2D AR endless runner bike game controlled by real-time eye blinks! Built with Flutter, Flame Engine, and a zero-copy Native CameraX + MediaPipe Face Landmarker (16 KB page-size ready) bridge.`
