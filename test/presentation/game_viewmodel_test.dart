@@ -1,99 +1,55 @@
-import 'dart:async';
 import 'dart:math';
 
-import 'package:wink_wheelie/core/constants/game_config.dart';
-import 'package:wink_wheelie/domain/entities/blink_sample.dart';
-import 'package:wink_wheelie/domain/entities/game_status.dart';
-import 'package:wink_wheelie/domain/entities/obstacle_entity.dart';
-import 'package:wink_wheelie/domain/entities/obstacle_type.dart';
-import 'package:wink_wheelie/domain/repositories/game_audio_repository.dart';
-import 'package:wink_wheelie/domain/repositories/high_score_repository.dart';
-import 'package:wink_wheelie/domain/repositories/vision_tracking_repository.dart';
-import 'package:wink_wheelie/domain/services/blink_detector.dart';
-import 'package:wink_wheelie/domain/services/game_engine.dart';
-import 'package:wink_wheelie/presentation/viewmodels/game_viewmodel.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wink_wheelie/core/constants/game_config.dart';
+import 'package:wink_wheelie/domain/entities/game_status.dart';
+import 'package:wink_wheelie/domain/entities/obstacle_type.dart';
+import 'package:wink_wheelie/domain/entities/player_profile.dart';
+import 'package:wink_wheelie/domain/entities/skill_state.dart';
+import 'package:wink_wheelie/domain/entities/wave_pattern.dart';
+import 'package:wink_wheelie/domain/repositories/game_audio_repository.dart';
+import 'package:wink_wheelie/domain/repositories/player_progress_store.dart';
+import 'package:wink_wheelie/domain/services/run_simulation.dart';
+import 'package:wink_wheelie/presentation/viewmodels/game_viewmodel.dart';
 
-class _FakeHighScoreRepository implements HighScoreRepository {
-  _FakeHighScoreRepository({this.storedDisclosureAccepted = true});
+class _InMemoryProgressStore implements PlayerProgressStore {
+  _InMemoryProgressStore({
+    int highScore = 5,
+    bool muted = false,
+    int highestUnlockedStage = 1,
+    int selectedStartingStage = 1,
+  }) : profile = PlayerProfile(
+          highScore: highScore,
+          audioMuted: muted,
+          highestUnlockedStage: highestUnlockedStage,
+          selectedStartingStage: selectedStartingStage,
+        );
 
-  int storedHighScore = 5;
-  double storedSensitivity = 0.6;
-  bool storedMuted = false;
-  bool storedDisclosureAccepted;
+  PlayerProfile profile;
+  int commitCount = 0;
 
   @override
-  Future<int> getHighScore() async => storedHighScore;
+  Future<PlayerProfile> loadProfile() async => profile;
 
   @override
-  Future<void> saveHighScore(int score) async {
-    if (score > storedHighScore) {
-      storedHighScore = score;
-    }
+  Future<PlayerProfile> updateSettings({
+    bool? audioMuted,
+    int? selectedStartingStage,
+  }) async {
+    profile = profile.copyWith(
+      audioMuted: audioMuted,
+      selectedStartingStage: selectedStartingStage,
+    );
+    return profile;
   }
 
   @override
-  Future<double> getBlinkSensitivity() async => storedSensitivity;
-
-  @override
-  Future<void> saveBlinkSensitivity(double sensitivity) async {
-    storedSensitivity = sensitivity;
+  Future<ProgressCommitResult> commitRun(RunSummary summary) async {
+    commitCount++;
+    final ProgressCommitResult res = profile.applyRunSummary(summary);
+    profile = res.profile;
+    return res;
   }
-
-  @override
-  Future<bool> getAudioMuted() async => storedMuted;
-
-  @override
-  Future<void> saveAudioMuted(bool muted) async {
-    storedMuted = muted;
-  }
-
-  @override
-  Future<bool> getCameraDisclosureAccepted() async => storedDisclosureAccepted;
-
-  @override
-  Future<void> saveCameraDisclosureAccepted(bool accepted) async {
-    storedDisclosureAccepted = accepted;
-  }
-}
-
-class _FakeVisionRepository implements VisionTrackingRepository {
-  _FakeVisionRepository({
-    required this.sessionToReturn,
-    this.startCompleter,
-  });
-
-  VisionSessionInfo sessionToReturn;
-  Completer<VisionSessionInfo>? startCompleter;
-  final StreamController<BlinkSample> controller =
-      StreamController<BlinkSample>.broadcast();
-  int startCount = 0;
-  int stopCount = 0;
-  int openSettingsCount = 0;
-
-  @override
-  Stream<BlinkSample> get blinkSamples => controller.stream;
-
-  @override
-  Future<VisionSessionInfo> startTracking() async {
-    startCount++;
-    if (startCompleter != null) {
-      return startCompleter!.future;
-    }
-    return sessionToReturn;
-  }
-
-  @override
-  Future<void> stopTracking() async {
-    stopCount++;
-  }
-
-  @override
-  Future<void> openAppSettings() async {
-    openSettingsCount++;
-  }
-
-  Future<void> dispose() => controller.close();
 }
 
 class _SpyAudioRepository implements GameAudioRepository {
@@ -102,20 +58,15 @@ class _SpyAudioRepository implements GameAudioRepository {
   int bgmPauses = 0;
   int bgmResumes = 0;
   int bgmStops = 0;
-  int jumpSfx = 0;
-  int landSfx = 0;
-  int scoreSfx = 0;
-  int gameOverSfx = 0;
-  int newRecordSfx = 0;
-  int buttonSfx = 0;
+  final Map<SoundEffect, int> sfxCounts = <SoundEffect, int>{};
+
+  int countOf(SoundEffect effect) => sfxCounts[effect] ?? 0;
 
   @override
   bool get isMuted => _muted;
 
   @override
-  Future<void> setMuted(bool muted) async {
-    _muted = muted;
-  }
+  Future<void> setMuted(bool muted) async => _muted = muted;
 
   @override
   Future<void> startBgm() async => bgmStarts++;
@@ -130,355 +81,205 @@ class _SpyAudioRepository implements GameAudioRepository {
   Future<void> stopBgm() async => bgmStops++;
 
   @override
-  Future<void> playJumpSfx() async => jumpSfx++;
-
-  @override
-  Future<void> playLandSfx() async => landSfx++;
-
-  @override
-  Future<void> playScoreSfx() async => scoreSfx++;
-
-  @override
-  Future<void> playGameOverSfx() async => gameOverSfx++;
-
-  @override
-  Future<void> playNewRecordSfx() async => newRecordSfx++;
-
-  @override
-  Future<void> playButtonSfx() async => buttonSfx++;
+  Future<void> playSfx(SoundEffect effect) async {
+    sfxCounts[effect] = (sfxCounts[effect] ?? 0) + 1;
+  }
 
   @override
   Future<void> dispose() async {}
 }
 
 void main() {
-  group('GameViewModel (MVVM + Vision Bridge + Audio BGM/SFX)', () {
-    test('memuat rekor & sensitivitas tersimpan lalu mengaktifkan facecam full-screen',
+  group('GameViewModel (Mode Ketuk Layar, Skill, Stage, Audio, & ProgressStore)',
+      () {
+    test('initialize memuat profil, sinkronkan pratinjau Stage, tanpa SFX tombol palsu',
         () async {
-      final _FakeHighScoreRepository scoreRepo = _FakeHighScoreRepository();
-      final _FakeVisionRepository visionRepo = _FakeVisionRepository(
-        sessionToReturn: const VisionSessionInfo(
-          state: VisionTrackingState.running,
-          textureId: 7,
-        ),
+      final _InMemoryProgressStore store = _InMemoryProgressStore(
+        highScore: 22,
+        highestUnlockedStage: 3,
+        selectedStartingStage: 2,
       );
-      final _SpyAudioRepository audioRepo = _SpyAudioRepository();
+      final _SpyAudioRepository audio = _SpyAudioRepository();
 
       final GameViewModel vm = GameViewModel(
-        engine: GameEngine(random: Random(10)),
-        blinkDetector: BlinkDetector(),
-        visionRepository: visionRepo,
-        highScoreRepository: scoreRepo,
-        audioRepository: audioRepo,
+        simulation: RunSimulation(random: Random(10)),
+        progressStore: store,
+        audioRepository: audio,
       );
 
       await vm.initialize();
 
-      expect(vm.highScore, 5);
-      expect(vm.blinkSensitivity, 0.6);
-      expect(vm.visionSession.hasLivePreview, isTrue);
-      expect(vm.blinkControlEnabled, isTrue);
-      expect(vm.showArCameraBackground, isTrue);
+      expect(vm.highScore, 22);
+      expect(vm.highestUnlockedStage, 3);
+      expect(vm.selectedStartingStage, 2);
+      expect(vm.stage.number, 2);
+      // BGM langsung menyala di Lobi tanpa bunyi tombol palsu
+      expect(audio.bgmStarts, 1);
+      expect(audio.countOf(SoundEffect.button), 0);
 
-      // Mematikan kontrol kedipan langsung menghentikan kamera & menyembunyikan facecam
-      await vm.setBlinkControlEnabled(false);
-      expect(vm.blinkControlEnabled, isFalse);
-      expect(vm.showArCameraBackground, isFalse);
-      expect(visionRepo.stopCount, greaterThanOrEqualTo(1));
-
-      // Menyalakan lagi langsung mengaktifkan kamera kembali
-      await vm.setBlinkControlEnabled(true);
-      expect(vm.blinkControlEnabled, isTrue);
-      expect(vm.showArCameraBackground, isTrue);
-      expect(visionRepo.startCount, 2);
+      // Interaksi tombol Lobi memutar SFX tombol
+      vm.playUiButtonSfx();
+      expect(audio.countOf(SoundEffect.button), 1);
 
       vm.dispose();
-      await visionRepo.dispose();
     });
 
-    test('kedipan memicu lompatan & memutar SFX lompat serta BGM saat mulai',
+    test('selectStartingStage menerima Stage terbuka dan menolak Stage terkunci',
         () async {
-      final _FakeHighScoreRepository scoreRepo = _FakeHighScoreRepository();
-      final _FakeVisionRepository visionRepo = _FakeVisionRepository(
-        sessionToReturn: const VisionSessionInfo(
-          state: VisionTrackingState.running,
-          textureId: 1,
-        ),
+      final _InMemoryProgressStore store = _InMemoryProgressStore(
+        highestUnlockedStage: 3,
       );
-      final _SpyAudioRepository audioRepo = _SpyAudioRepository();
-
+      final _SpyAudioRepository audio = _SpyAudioRepository();
       final GameViewModel vm = GameViewModel(
-        engine: GameEngine(random: Random(11)),
-        blinkDetector: BlinkDetector(sensitivity: 0.6),
-        visionRepository: visionRepo,
-        highScoreRepository: scoreRepo,
-        audioRepository: audioRepo,
+        simulation: RunSimulation(random: Random(11)),
+        progressStore: store,
+        audioRepository: audio,
+      );
+
+      await vm.initialize();
+      await vm.selectStartingStage(3);
+      expect(vm.selectedStartingStage, 3);
+      expect(vm.stage.number, 3);
+
+      // Stage 4 masih terkunci -> harus diabaikan
+      await vm.selectStartingStage(4);
+      expect(vm.selectedStartingStage, 3);
+
+      vm.startGame();
+      expect(vm.status, GameStatus.playing);
+      expect(vm.stage.number, 3);
+
+      vm.dispose();
+    });
+
+    test('tap layar memicu lompat + Double Jump, dan triggerSkill mengaktifkan Dash & Shield',
+        () async {
+      final _InMemoryProgressStore store = _InMemoryProgressStore();
+      final _SpyAudioRepository audio = _SpyAudioRepository();
+      final GameViewModel vm = GameViewModel(
+        simulation: RunSimulation(
+          config: const RunConfig(initialSpawnDistance: 5000.0),
+          random: Random(12),
+        ),
+        progressStore: store,
+        audioRepository: audio,
       );
 
       await vm.initialize();
       vm.startGame();
-      expect(audioRepo.bgmStarts, 1);
-      expect(vm.engine.runner.isGrounded, isTrue);
+      expect(audio.bgmStarts, 2);
 
-      // Saat mode Kedipan Mata ON, input tap manual/spasi harus diabaikan sepenuhnya
-      vm.triggerManualJump();
-      expect(vm.engine.runner.isGrounded, isTrue);
-      expect(audioRepo.jumpSfx, 0);
+      // Tap pertama di tanah -> lompat
+      vm.triggerTapJump();
+      vm.tick(0.03);
+      expect(vm.worldSnapshot.runner.isGrounded, isFalse);
+      expect(audio.countOf(SoundEffect.jump), 1);
 
-      visionRepo.controller.add(
-        const BlinkSample(
-          eyeBlinkLeft: 0.82,
-          eyeBlinkRight: 0.85,
-          faceDetected: true,
-          timestampMs: 1200,
-        ),
-      );
-      await Future<void>.delayed(Duration.zero);
+      // Tap kedua di udara -> Double Jump
+      vm.triggerTapJump();
+      expect(vm.skills.doubleJumpAvailable, isFalse);
+      expect(audio.countOf(SoundEffect.jump), 2);
 
-      expect(vm.blinkPulseCount, 1);
-      expect(vm.engine.runner.isGrounded, isFalse);
-      expect(audioRepo.jumpSfx, 1);
+      // Skill Dash & Shield via tombol HUD
+      vm.triggerSkill(PlayerAction.wheelieDash);
+      expect(vm.skills.isDashing, isTrue);
+      expect(audio.countOf(SoundEffect.dash), 1);
 
-      vm.dispose();
-      await visionRepo.dispose();
-    });
-
-    test('otomatis fallback ke mode tap bila izin kamera ditolak', () async {
-      final _FakeHighScoreRepository scoreRepo = _FakeHighScoreRepository();
-      final _FakeVisionRepository visionRepo = _FakeVisionRepository(
-        sessionToReturn: const VisionSessionInfo(
-          state: VisionTrackingState.permissionDenied,
-          message: 'Izin kamera ditolak',
-        ),
-      );
-      final _SpyAudioRepository audioRepo = _SpyAudioRepository();
-
-      final GameViewModel vm = GameViewModel(
-        engine: GameEngine(random: Random(12)),
-        blinkDetector: BlinkDetector(),
-        visionRepository: visionRepo,
-        highScoreRepository: scoreRepo,
-        audioRepository: audioRepo,
-      );
-
-      await vm.initialize();
-
-      expect(vm.visionSession.state, VisionTrackingState.permissionDenied);
-      expect(vm.blinkControlEnabled, isFalse);
-      expect(vm.showArCameraBackground, isFalse);
-
-      vm.startGame();
-      vm.triggerManualJump();
-      expect(vm.engine.runner.isGrounded, isFalse);
-      expect(audioRepo.jumpSfx, 1);
+      vm.triggerSkill(PlayerAction.energyShield);
+      expect(vm.skills.shieldActive, isTrue);
+      expect(audio.countOf(SoundEffect.shieldOn), 1);
 
       vm.dispose();
-      await visionRepo.dispose();
     });
 
-    test('memutar SFX skor, fanfare rekor baru, pause/resume BGM, dan simpan mute',
+    test('skor baru, pause/resume BGM, commitRun tepat 1x saat crash, dan simpan mute',
         () async {
-      final _FakeHighScoreRepository scoreRepo = _FakeHighScoreRepository()
-        ..storedHighScore = 1;
-      final _FakeVisionRepository visionRepo = _FakeVisionRepository(
-        sessionToReturn: const VisionSessionInfo(
-          state: VisionTrackingState.unavailable,
-        ),
-      );
-      final _SpyAudioRepository audioRepo = _SpyAudioRepository();
+      final _InMemoryProgressStore store = _InMemoryProgressStore(highScore: 1);
+      final _SpyAudioRepository audio = _SpyAudioRepository();
 
       final GameViewModel vm = GameViewModel(
-        engine: GameEngine(random: Random(13)),
-        blinkDetector: BlinkDetector(),
-        visionRepository: visionRepo,
-        highScoreRepository: scoreRepo,
-        audioRepository: audioRepo,
-      );
-
-      await vm.initialize();
-      vm.startGame();
-
-      // Lewati 2 rintangan -> skor 2 (> rekor lama 1)
-      for (int id = 1; id <= 2; id++) {
-        vm.engine.injectObstaclesForTesting(<ObstacleEntity>[
-          ObstacleEntity(
-            id: id,
-            type: ObstacleType.banana,
-            x: GameConfig.runnerX - 150.0,
-            groundY: GameConfig.groundY,
+        simulation: RunSimulation(
+          config: const RunConfig(
+            initialSpawnDistance: 0.0,
+            spawnStartX: GameConfig.runnerX + 55.0,
+            scriptedWaves: <Wave>[
+              Wave(
+                id: 'score_then_crash',
+                minStage: 1,
+                recoveryGap: 800.0,
+                spawns: <WaveSpawnSpec>[
+                  WaveSpawnSpec(type: ObstacleType.banana, offsetX: -240.0),
+                  WaveSpawnSpec(type: ObstacleType.banana, offsetX: -240.0),
+                  WaveSpawnSpec(type: ObstacleType.woodenBox, offsetX: 90.0),
+                ],
+              ),
+            ],
           ),
-        ]);
-        vm.tick(0.016);
-      }
+          random: Random(13),
+        ),
+        progressStore: store,
+        audioRepository: audio,
+      );
+
+      await vm.initialize();
+      vm.startGame();
+
+      vm.tick(0.016);
+      vm.tick(0.016);
 
       expect(vm.score, 2);
       expect(vm.highScore, 2);
       expect(vm.isNewHighScore, isTrue);
-      expect(audioRepo.scoreSfx, 2);
-      expect(scoreRepo.storedHighScore, 2);
+      expect(audio.countOf(SoundEffect.score), greaterThanOrEqualTo(1));
+      // Belum memanggil commitRun di tengah Run (bebas race condition)
+      expect(store.commitCount, 0);
 
-      // Pause & resume menjeda lalu melanjutkan BGM
       vm.pauseGame();
       expect(vm.status, GameStatus.paused);
-      expect(audioRepo.bgmPauses, 1);
+      expect(audio.bgmPauses, 1);
 
       vm.resumeGame();
       expect(vm.status, GameStatus.playing);
-      expect(audioRepo.bgmResumes, 1);
+      expect(audio.bgmResumes, 1);
 
-      // Tabrakan saat memegang rekor baru -> stop BGM + fanfare rekor baru
-      vm.engine.injectObstaclesForTesting(<ObstacleEntity>[
-        const ObstacleEntity(
-          id: 99,
-          type: ObstacleType.woodenBox,
-          x: GameConfig.runnerX + 10.0,
-          groundY: GameConfig.groundY,
-        ),
-      ]);
-      vm.tick(0.016);
+      for (int i = 0; i < 20 && vm.status == GameStatus.playing; i++) {
+        vm.tick(0.03);
+      }
+      await Future<void>.delayed(Duration.zero);
+
       expect(vm.status, GameStatus.gameOver);
-      expect(audioRepo.bgmStops, 1);
-      expect(audioRepo.newRecordSfx, 1);
+      expect(audio.bgmStops, 1);
+      expect(audio.countOf(SoundEffect.newRecord), 1);
+      expect(store.commitCount, 1);
+      expect(store.profile.highScore, 2);
 
-      // Toggle mute tersimpan
       await vm.toggleAudioMuted();
       expect(vm.isAudioMuted, isTrue);
-      expect(scoreRepo.storedMuted, isTrue);
+      expect(store.profile.audioMuted, isTrue);
 
       vm.dispose();
-      await visionRepo.dispose();
     });
 
-    test(
-      'menampilkan Prominent Disclosure saat cold start pertama sebelum meminta kamera',
-      () async {
-        final _FakeHighScoreRepository scoreRepo =
-            _FakeHighScoreRepository(storedDisclosureAccepted: false);
-        final _FakeVisionRepository visionRepo = _FakeVisionRepository(
-          sessionToReturn: const VisionSessionInfo(
-            state: VisionTrackingState.running,
-            textureId: 9,
-          ),
-        );
-        final _SpyAudioRepository audioRepo = _SpyAudioRepository();
+    test('prepareAppExit menjeda gameplay dan menghentikan BGM', () async {
+      final _InMemoryProgressStore store = _InMemoryProgressStore();
+      final _SpyAudioRepository audio = _SpyAudioRepository();
 
-        final GameViewModel vm = GameViewModel(
-          engine: GameEngine(random: Random(14)),
-          blinkDetector: BlinkDetector(),
-          visionRepository: visionRepo,
-          highScoreRepository: scoreRepo,
-          audioRepository: audioRepo,
-        );
+      final GameViewModel vm = GameViewModel(
+        simulation: RunSimulation(random: Random(16)),
+        progressStore: store,
+        audioRepository: audio,
+      );
 
-        await vm.initialize();
+      await vm.initialize();
+      vm.startGame();
+      expect(vm.status, GameStatus.playing);
 
-        // Belum boleh memanggil startTracking sebelum pengguna menyetujui disclosure
-        expect(vm.needsCameraDisclosure, isTrue);
-        expect(visionRepo.startCount, 0);
+      await vm.prepareAppExit();
 
-        await vm.acceptCameraDisclosureAndStart();
-        expect(vm.needsCameraDisclosure, isFalse);
-        expect(scoreRepo.storedDisclosureAccepted, isTrue);
-        expect(visionRepo.startCount, 1);
-        expect(vm.showArCameraBackground, isTrue);
+      expect(vm.status, GameStatus.paused);
+      expect(audio.bgmStops, 1);
 
-        vm.dispose();
-        await visionRepo.dispose();
-      },
-    );
-
-    test(
-      'mencegah race condition lifecycle saat dialog izin kamera OS sedang tampil (initializing)',
-      () async {
-        final Completer<VisionSessionInfo> permissionCompleter =
-            Completer<VisionSessionInfo>();
-        final _FakeHighScoreRepository scoreRepo = _FakeHighScoreRepository();
-        final _FakeVisionRepository visionRepo = _FakeVisionRepository(
-          sessionToReturn: const VisionSessionInfo(
-            state: VisionTrackingState.running,
-            textureId: 11,
-          ),
-          startCompleter: permissionCompleter,
-        );
-        final _SpyAudioRepository audioRepo = _SpyAudioRepository();
-
-        final GameViewModel vm = GameViewModel(
-          engine: GameEngine(random: Random(15)),
-          blinkDetector: BlinkDetector(),
-          visionRepository: visionRepo,
-          highScoreRepository: scoreRepo,
-          audioRepository: audioRepo,
-        );
-
-        final Future<void> initFuture = vm.initialize();
-        await Future<void>.delayed(Duration.zero);
-
-        expect(vm.visionSession.state, VisionTrackingState.initializing);
-        expect(visionRepo.startCount, 1);
-
-        // Simulasikan pause & resume selama dialog izin sistem berlangsung
-        await vm.handleAppPaused();
-        await vm.handleAppResumed();
-
-        // Tidak boleh menghentikan kamera atau memicu startTracking kedua!
-        expect(visionRepo.stopCount, 0);
-        expect(visionRepo.startCount, 1);
-
-        permissionCompleter.complete(
-          const VisionSessionInfo(
-            state: VisionTrackingState.running,
-            textureId: 11,
-          ),
-        );
-        await initFuture;
-
-        expect(vm.blinkControlEnabled, isTrue);
-        expect(vm.showArCameraBackground, isTrue);
-
-        // Buka pengaturan aplikasi saat permanentlyDenied diteruskan ke repository
-        await vm.openCameraPermissionSettings();
-        expect(visionRepo.openSettingsCount, 1);
-
-        vm.dispose();
-        await visionRepo.dispose();
-      },
-    );
-
-    test(
-      'prepareAppExit menjeda gameplay, menghentikan BGM, dan menutup kamera AR',
-      () async {
-        final _FakeHighScoreRepository scoreRepo = _FakeHighScoreRepository();
-        final _FakeVisionRepository visionRepo = _FakeVisionRepository(
-          sessionToReturn: const VisionSessionInfo(
-            state: VisionTrackingState.running,
-            textureId: 21,
-          ),
-        );
-        final _SpyAudioRepository audioRepo = _SpyAudioRepository();
-
-        final GameViewModel vm = GameViewModel(
-          engine: GameEngine(random: Random(16)),
-          blinkDetector: BlinkDetector(),
-          visionRepository: visionRepo,
-          highScoreRepository: scoreRepo,
-          audioRepository: audioRepo,
-        );
-
-        await vm.initialize();
-        vm.startGame();
-        expect(vm.status, GameStatus.playing);
-        expect(vm.showArCameraBackground, isTrue);
-
-        await vm.prepareAppExit();
-
-        expect(vm.status, GameStatus.paused);
-        expect(audioRepo.bgmStops, 1);
-        expect(visionRepo.stopCount, 1);
-        expect(vm.visionSession.state, VisionTrackingState.idle);
-
-        vm.dispose();
-        await visionRepo.dispose();
-      },
-    );
+      vm.dispose();
+    });
   });
 }

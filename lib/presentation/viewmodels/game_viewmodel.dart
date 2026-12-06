@@ -2,358 +2,294 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import '../../domain/entities/blink_sample.dart';
 import '../../domain/entities/environment_state.dart';
 import '../../domain/entities/game_status.dart';
+import '../../domain/entities/player_profile.dart';
+import '../../domain/entities/run_events.dart';
+import '../../domain/entities/skill_state.dart';
+import '../../domain/entities/stage_definition.dart';
+import '../../domain/entities/world_snapshot.dart';
 import '../../domain/repositories/game_audio_repository.dart';
-import '../../domain/repositories/high_score_repository.dart';
-import '../../domain/repositories/vision_tracking_repository.dart';
-import '../../domain/services/blink_detector.dart';
-import '../../domain/services/game_engine.dart';
+import '../../domain/repositories/player_progress_store.dart';
+import '../../domain/services/game_audio_coordinator.dart';
+import '../../domain/services/run_simulation.dart';
 
-/// ViewModel utama (pola MVVM) yang mengorkestrasi [GameEngine], [BlinkDetector],
-/// [VisionTrackingRepository], [HighScoreRepository], dan [GameAudioRepository].
+/// Orkestrator Run (pola MVVM) yang menyatukan [RunSimulation],
+/// [GameAudioCoordinator], dan [PlayerProgressStore] untuk mode ketuk layar.
 class GameViewModel extends ChangeNotifier {
   GameViewModel({
-    required this._engine,
-    required this._blinkDetector,
-    required this._visionRepository,
-    required this._highScoreRepository,
-    required this._audioRepository,
-  });
+    required this._simulation,
+    required this._progressStore,
+    required GameAudioRepository audioRepository,
+    GameAudioCoordinator? audioCoordinator,
+  })  : _audio =
+            audioCoordinator ?? GameAudioCoordinator(backend: audioRepository),
+        skillsNotifier = ValueNotifier<SkillLoadoutState>(_simulation.skills);
 
-  final GameEngine _engine;
-  final BlinkDetector _blinkDetector;
-  final VisionTrackingRepository _visionRepository;
-  final HighScoreRepository _highScoreRepository;
-  final GameAudioRepository _audioRepository;
+  final RunSimulation _simulation;
+  final PlayerProgressStore _progressStore;
+  final GameAudioCoordinator _audio;
 
-  StreamSubscription<BlinkSample>? _blinkSubscription;
+  /// Notifier khusus status & cooldown Skill agar bilah HUD Skill selalu responsif
+  /// tanpa memaksa rebuild seluruh [GameScreen].
+  final ValueNotifier<SkillLoadoutState> skillsNotifier;
 
-  VisionSessionInfo _visionSession = const VisionSessionInfo(
-    state: VisionTrackingState.idle,
-  );
-  BlinkSample _latestSample = BlinkSample.noFace(timestampMs: 0);
-
-  int _highScore = 0;
+  PlayerProfile _profile = const PlayerProfile();
   bool _isNewHighScore = false;
-  bool _blinkControlEnabled = true;
-  bool _isAudioMuted = false;
-  bool _flipCameraHorizontal = false;
-  bool _needsCameraDisclosure = false;
-  int _lastBlinkPulseCount = 0;
+  int? _newlyUnlockedStage;
+  List<MissionProgress> _newlyCompletedMissions = const <MissionProgress>[];
+  bool _runCommitted = false;
   bool _disposed = false;
+  double _lastNotifiedDashCd = -1.0;
+  double _lastNotifiedShieldCd = -1.0;
 
-  GameEngine get engine => _engine;
-  GameStatus get status => _engine.status;
-  int get score => _engine.score;
-  int get highScore => _highScore;
+  WorldSnapshot get worldSnapshot => _simulation.snapshot;
+  GameStatus get status => _simulation.status;
+  int get score => _simulation.score;
+  int get comboCount => _simulation.comboCount;
+  int get comboMultiplier => _simulation.comboMultiplier;
+  StageDefinition get stage => _simulation.stage;
+  SkillLoadoutState get skills => _simulation.skills;
+
+  PlayerProfile get profile => _profile;
+  int get highScore => _profile.highScore;
+  int get highestUnlockedStage => _profile.highestUnlockedStage;
+  int get selectedStartingStage => _profile.selectedStartingStage;
+  List<MissionProgress> get missions => _profile.missions;
   bool get isNewHighScore => _isNewHighScore;
-  double get speedMultiplier => _engine.speedMultiplier;
-  EnvironmentState get environment => _engine.environment;
+  int? get newlyUnlockedStage => _newlyUnlockedStage;
+  List<MissionProgress> get newlyCompletedMissions => _newlyCompletedMissions;
 
-  VisionSessionInfo get visionSession => _visionSession;
-  BlinkSample get latestSample => _latestSample;
-  double get blinkSensitivity => _blinkDetector.sensitivity;
-  double get closeThreshold => _blinkDetector.closeThreshold;
-  bool get blinkControlEnabled => _blinkControlEnabled;
-  bool get isAudioMuted => _isAudioMuted;
-  bool get flipCameraHorizontal => _flipCameraHorizontal;
-  bool get needsCameraDisclosure => _needsCameraDisclosure;
-  int get blinkPulseCount => _lastBlinkPulseCount;
+  double get speedMultiplier => _simulation.speedMultiplier;
+  EnvironmentState get environment => _simulation.environment;
+  bool get isAudioMuted => _profile.audioMuted;
 
-  /// Bernilai `true` saat kontrol kedipan aktif dan kamera native memiliki preview siap tampil full-screen.
-  bool get showArCameraBackground =>
-      _blinkControlEnabled && _visionSession.hasLivePreview;
-
-  /// Memuat skor tertinggi, preferensi audio & sensitivitas, lalu memeriksa pengungkapan privasi kamera.
+  /// Memuat Player Profile (rekor, Stage terbuka, Mission, status audio) lalu menyelaraskan pratinjau Stage.
   Future<void> initialize() async {
-    _highScore = await _highScoreRepository.getHighScore();
-    final double savedSensitivity =
-        await _highScoreRepository.getBlinkSensitivity();
-    _blinkDetector.setSensitivity(savedSensitivity);
-    _isAudioMuted = await _highScoreRepository.getAudioMuted();
-    await _audioRepository.setMuted(_isAudioMuted);
-    final bool disclosureAccepted =
-        await _highScoreRepository.getCameraDisclosureAccepted();
-    _needsCameraDisclosure = !disclosureAccepted;
-    _safeNotify();
-
-    // Jangan langsung memicu dialog izin sistem Android saat cold start sebelum pengguna
-    // melihat Prominent Disclosure penggunaan kamera on-device.
-    if (_blinkControlEnabled && !_needsCameraDisclosure) {
-      await startVisionTracking();
+    _profile = await _progressStore.loadProfile();
+    await _audio.setMuted(
+      _profile.audioMuted,
+      resumeBgmIfUnmuted: false,
+      playFeedback: false,
+    );
+    if (_simulation.status == GameStatus.ready) {
+      _simulation.resetToReady(startingStage: _profile.selectedStartingStage);
+      _audio.onLobbyReady();
     }
-  }
-
-  /// Menyetujui pengungkapan privasi kamera lalu menyalakan mode AR & meminta izin sistem.
-  Future<void> acceptCameraDisclosureAndStart() async {
-    unawaited(_audioRepository.playButtonSfx());
-    _needsCameraDisclosure = false;
-    _blinkControlEnabled = true;
     _safeNotify();
-    await _highScoreRepository.saveCameraDisclosureAccepted(true);
-    await startVisionTracking();
   }
 
-  /// Menolak kamera saat onboarding awal dan langsung masuk ke Mode Ketuk Layar (tanpa kamera).
-  Future<void> declineCameraDisclosure() async {
-    unawaited(_audioRepository.playButtonSfx());
-    _needsCameraDisclosure = false;
-    _blinkControlEnabled = false;
-    _safeNotify();
-    await _highScoreRepository.saveCameraDisclosureAccepted(true);
-    await stopVisionTracking();
-  }
-
-  /// Membuka Pengaturan Aplikasi Android bila pengguna menolak izin kamera secara permanen.
-  Future<void> openCameraPermissionSettings() async {
-    unawaited(_audioRepository.playButtonSfx());
-    await _visionRepository.openAppSettings();
-  }
-
-  /// Menyalakan kamera native + MediaPipe Face Landmarker.
-  Future<void> startVisionTracking() async {
-    if (_visionSession.state == VisionTrackingState.initializing) {
+  /// Memilih Stage awal untuk Run berikutnya (hanya untuk Stage yang sudah terbuka).
+  Future<void> selectStartingStage(int stageNumber) async {
+    if (stageNumber < 1 || stageNumber > _profile.highestUnlockedStage) {
       return;
     }
-    _visionSession = const VisionSessionInfo(
-      state: VisionTrackingState.initializing,
-      message: 'Menyiapkan kamera & pelacak kedipan MediaPipe...',
+    _audio.playUiButton();
+    _profile = await _progressStore.updateSettings(
+      selectedStartingStage: stageNumber,
     );
-    _safeNotify();
-
-    await _blinkSubscription?.cancel();
-    _blinkSubscription = _visionRepository.blinkSamples.listen(
-      _onBlinkSampleReceived,
-      onError: (_) {
-        // Fallback diam ke mode tap jika stream native mengalami gangguan
-      },
-    );
-
-    final VisionSessionInfo session = await _visionRepository.startTracking();
-    _visionSession = session;
-    if (session.state != VisionTrackingState.running) {
-      _blinkControlEnabled = false;
-    } else {
-      _blinkControlEnabled = true;
+    if (_simulation.status == GameStatus.ready) {
+      _simulation.resetToReady(startingStage: _profile.selectedStartingStage);
+      _audio.onLobbyReady();
     }
     _safeNotify();
   }
 
-  /// Menghentikan kamera AR saat kontrol dimatikan atau aplikasi masuk latar belakang.
-  Future<void> stopVisionTracking() async {
-    await _blinkSubscription?.cancel();
-    _blinkSubscription = null;
-    await _visionRepository.stopTracking();
-    _visionSession = const VisionSessionInfo(state: VisionTrackingState.idle);
-    _latestSample = BlinkSample.noFace(timestampMs: 0);
-    _blinkDetector.reset();
-    _safeNotify();
-  }
-
-  /// Mengaktifkan atau menonaktifkan kontrol kedipan mata sekaligus menampilkan/mematikan facecam full-screen.
-  Future<void> setBlinkControlEnabled(bool enabled) async {
-    unawaited(_audioRepository.playButtonSfx());
-    if (_blinkControlEnabled == enabled) {
-      return;
-    }
-    _blinkControlEnabled = enabled;
-    _safeNotify();
-
-    if (enabled) {
-      await startVisionTracking();
-    } else {
-      await stopVisionTracking();
-    }
-  }
-
-  /// Membalik arah horizontal tampilan kamera depan secara opsional jika diperlukan perangkat tertentu.
-  void toggleFlipCameraHorizontal() {
-    unawaited(_audioRepository.playButtonSfx());
-    _flipCameraHorizontal = !_flipCameraHorizontal;
-    _safeNotify();
-  }
-
-  /// Mengubah status bisu (mute/unmute) untuk BGM & SFX dan menyimpannya ke preferensi lokal.
+  /// Mengubah status bisu (mute/unmute) untuk BGM & SFX dan menyimpannya ke Player Profile.
   Future<void> toggleAudioMuted() async {
-    _isAudioMuted = !_isAudioMuted;
-    await _audioRepository.setMuted(_isAudioMuted);
-    if (!_isAudioMuted) {
-      unawaited(_audioRepository.playButtonSfx());
-      if (_engine.status == GameStatus.playing) {
-        unawaited(_audioRepository.startBgm());
-      }
+    final bool nextMuted = !_profile.audioMuted;
+    await _audio.setMuted(
+      nextMuted,
+      resumeBgmIfUnmuted: _simulation.status == GameStatus.ready ||
+          _simulation.status == GameStatus.playing,
+    );
+    _profile = await _progressStore.updateSettings(audioMuted: nextMuted);
+    _safeNotify();
+  }
+
+  /// Memutar SFX tombol saat interaksi menu di Lobi/Pilih Stage/Misi.
+  void playUiButtonSfx() {
+    _audio.playUiButton();
+  }
+
+  /// Memulai Run dari menu/pilih Stage dengan Stage yang dipilih pemain.
+  void startGame({int? startingStage}) {
+    final int resolvedStage =
+        (startingStage ?? _profile.selectedStartingStage)
+            .clamp(1, _profile.highestUnlockedStage);
+    if (resolvedStage != _profile.selectedStartingStage) {
+      _profile = _profile.copyWith(selectedStartingStage: resolvedStage);
+      unawaited(
+        _progressStore.updateSettings(selectedStartingStage: resolvedStage),
+      );
     }
-    _safeNotify();
-    await _highScoreRepository.saveAudioMuted(_isAudioMuted);
-  }
-
-  /// Mengatur dan menyimpan sensitivitas deteksi kedipan mata (0.0 - 1.0).
-  Future<void> updateBlinkSensitivity(double value) async {
-    final double clamped = value.clamp(0.0, 1.0);
-    _blinkDetector.setSensitivity(clamped);
-    _safeNotify();
-    await _highScoreRepository.saveBlinkSensitivity(clamped);
-  }
-
-  /// Memulai sesi permainan dari menu utama beserta musik latar.
-  void startGame() {
-    _isNewHighScore = false;
-    _engine.start();
-    unawaited(_audioRepository.playButtonSfx());
-    unawaited(_audioRepository.startBgm());
+    _resetRunBadges();
+    _simulation.start(startingStage: resolvedStage);
+    _syncSkillNotifier(force: true);
+    _audio.onRunStarted();
     _safeNotify();
   }
 
-  /// Menjeda sesi permainan yang sedang berjalan dan menjeda BGM.
   void pauseGame() {
-    if (_engine.status == GameStatus.playing) {
-      _engine.pause();
-      unawaited(_audioRepository.pauseBgm());
+    if (_simulation.status == GameStatus.playing) {
+      _simulation.pause();
+      _audio.onRunPaused();
       _safeNotify();
     }
   }
 
-  /// Melanjutkan permainan yang dijeda beserta BGM.
   void resumeGame() {
-    if (_engine.status == GameStatus.paused) {
-      _engine.resume();
-      unawaited(_audioRepository.playButtonSfx());
-      unawaited(_audioRepository.resumeBgm());
+    if (_simulation.status == GameStatus.paused) {
+      _simulation.resume();
+      _audio.onRunResumed();
       _safeNotify();
     }
   }
 
-  /// Mengulang permainan dalam 1 ketukan dan menyalakan ulang BGM.
-  void restartGame() {
-    _isNewHighScore = false;
-    _blinkDetector.reset();
-    _engine.restart();
-    unawaited(_audioRepository.playButtonSfx());
-    unawaited(_audioRepository.startBgm());
+  /// Mengulang Run dalam 1 ketukan pada Stage pilihan pemain.
+  void restartGame({int? startingStage}) {
+    final int resolvedStage =
+        (startingStage ?? _profile.selectedStartingStage)
+            .clamp(1, _profile.highestUnlockedStage);
+    _resetRunBadges();
+    _simulation.restart(startingStage: resolvedStage);
+    _syncSkillNotifier(force: true);
+    _audio.onRunStarted();
     _safeNotify();
   }
 
-  /// Kembali ke layar awal dan menghentikan BGM.
+  /// Kembali ke Lobi dan menghentikan BGM.
   void returnToMenu() {
-    _isNewHighScore = false;
-    _engine.resetToReady();
-    unawaited(_audioRepository.playButtonSfx());
-    unawaited(_audioRepository.stopBgm());
+    _resetRunBadges();
+    _simulation.resetToReady(startingStage: _profile.selectedStartingStage);
+    _syncSkillNotifier(force: true);
+    _audio.onReturnedToMenu();
     _safeNotify();
   }
 
-  /// Memicu lompatan dari input sentuh (tap layar / tombol spasi) HANYA ketika
-  /// mode Kedipan Mata dalam keadaan nonaktif (Mode Ketuk Layar).
-  void triggerManualJump() {
-    if (_blinkControlEnabled) {
+  /// Memicu lompatan / Double Jump dari input ketuk layar atau keyboard Spasi.
+  void triggerTapJump() {
+    if (_simulation.status != GameStatus.playing) {
       return;
     }
-    if (_engine.status == GameStatus.ready) {
-      startGame();
-      return;
-    }
-    if (_engine.triggerJump()) {
-      unawaited(_audioRepository.playJumpSfx());
-    }
+    final PlayerAction action = _simulation.runner.isGrounded
+        ? PlayerAction.jump
+        : PlayerAction.doubleJump;
+    _dispatchAction(action);
   }
 
-  /// Dipanggil saat aplikasi masuk latar belakang agar BGM dan kamera berhenti aman.
-  ///
-  /// Bila kamera sedang dalam fase `initializing` (mis. dialog izin sistem Android sedang
-  /// ditampilkan di atas Activity), pelacakan TIDAK dihentikan agar bebas dari race condition.
+  /// Mengirim aksi Skill (Wheelie Dash, Energy Shield, Double Jump) dari tombol HUD / keyboard.
+  void triggerSkill(PlayerAction action) {
+    _dispatchAction(action);
+  }
+
   Future<void> handleAppPaused() async {
     pauseGame();
-    await _audioRepository.pauseBgm();
-    if (_blinkControlEnabled &&
-        _visionSession.state != VisionTrackingState.initializing) {
-      await stopVisionTracking();
-    }
+    await _audio.pauseBgm();
   }
 
-  /// Dipanggil saat aplikasi kembali aktif di layar depan.
   Future<void> handleAppResumed() async {
-    if (_blinkControlEnabled &&
-        !_needsCameraDisclosure &&
-        _visionSession.state != VisionTrackingState.initializing &&
-        _visionSession.state != VisionTrackingState.running) {
-      await startVisionTracking();
+    if (_simulation.status == GameStatus.ready && !_profile.audioMuted) {
+      await _audio.resumeBgm();
     }
   }
 
-  /// Menghentikan seluruh sesi aktif (gameplay, audio, dan kamera AR) secara
-  /// bersih sebelum aplikasi ditutup setelah pengguna mengonfirmasi keluar.
   Future<void> prepareAppExit() async {
     pauseGame();
-    await _audioRepository.stopBgm();
-    await stopVisionTracking();
+    await _audio.stopBgm();
   }
 
-  /// Dipanggil setiap frame oleh Flame Game loop untuk memajukan simulasi domain & memicu SFX.
-  GameStepResult tick(double dt) {
-    final GameStatus previousStatus = _engine.status;
-    final int previousScore = _engine.score;
-    final EnvironmentState previousEnv = _engine.environment;
-    final GameStepResult step = _engine.update(dt);
-    final EnvironmentState currentEnv = _engine.environment;
-    final bool envLabelChanged =
-        previousEnv.currentPhase != currentEnv.currentPhase ||
-            previousEnv.weather != currentEnv.weather;
+  /// Dipanggil setiap frame oleh Flame untuk memajukan simulasi, audio, & progresi.
+  SimulationStepResult tick(double dt) {
+    final GameStatus previousStatus = _simulation.status;
+    final int previousScore = _simulation.score;
+    final int previousCombo = _simulation.comboCount;
+    final int previousStage = _simulation.stage.number;
 
-    if (step.jumped) {
-      unawaited(_audioRepository.playJumpSfx());
-    } else if (step.landed) {
-      unawaited(_audioRepository.playLandSfx());
+    final SimulationStepResult step = _simulation.step(dt);
+    final WorldSnapshot snap = step.snapshot;
+
+    if (snap.score > _profile.highScore) {
+      _isNewHighScore = true;
+      _profile = _profile.copyWith(highScore: snap.score);
+    }
+    if (snap.stage.number > _profile.highestUnlockedStage) {
+      _newlyUnlockedStage = snap.stage.number;
+      _profile = _profile.copyWith(highestUnlockedStage: snap.stage.number);
     }
 
-    if (step.scored && _engine.score != previousScore) {
-      unawaited(_audioRepository.playScoreSfx());
-      if (_engine.score > _highScore) {
-        _highScore = _engine.score;
-        _isNewHighScore = true;
-        unawaited(_highScoreRepository.saveHighScore(_highScore));
+    _audio.handleEvents(step.events, isNewHighScore: _isNewHighScore);
+    _syncSkillNotifier();
+
+    for (final RunEvent event in step.events) {
+      if (event is RunnerCrashedEvent && !_runCommitted) {
+        _runCommitted = true;
+        unawaited(_commitRunProgress(event.summary));
       }
-      _safeNotify();
-    } else if (step.collided || _engine.status != previousStatus) {
-      if (_engine.score > _highScore) {
-        _highScore = _engine.score;
-        _isNewHighScore = true;
-      }
-      if (_isNewHighScore) {
-        unawaited(_highScoreRepository.saveHighScore(_highScore));
-      }
-      if (step.collided) {
-        unawaited(_audioRepository.stopBgm());
-        if (_isNewHighScore) {
-          unawaited(_audioRepository.playNewRecordSfx());
-        } else {
-          unawaited(_audioRepository.playGameOverSfx());
-        }
-      }
-      _safeNotify();
-    } else if (envLabelChanged) {
+    }
+
+    final bool hudChanged = snap.score != previousScore ||
+        snap.comboCount != previousCombo ||
+        snap.stage.number != previousStage ||
+        snap.status != previousStatus;
+
+    if (hudChanged) {
       _safeNotify();
     }
 
     return step;
   }
 
-  /// Dipanggil untuk mensimulasikan sampel kedipan dalam pengujian/kalibrasi.
-  @visibleForTesting
-  void handleExternalBlinkSample(BlinkSample sample) {
-    _onBlinkSampleReceived(sample);
+  Future<void> _commitRunProgress(RunSummary summary) async {
+    final ProgressCommitResult result = await _progressStore.commitRun(summary);
+    if (_disposed) {
+      return;
+    }
+    _profile = result.profile;
+    _isNewHighScore = _isNewHighScore || result.isNewHighScore;
+    _newlyUnlockedStage ??= result.newlyUnlockedStage;
+    _newlyCompletedMissions = result.newlyCompletedMissions;
+    _safeNotify();
   }
 
-  void _onBlinkSampleReceived(BlinkSample sample) {
-    _latestSample = sample;
-    if (_blinkControlEnabled && _blinkDetector.process(sample)) {
-      _lastBlinkPulseCount++;
-      if (_engine.status == GameStatus.playing && _engine.triggerJump()) {
-        unawaited(_audioRepository.playJumpSfx());
-      }
+  void _resetRunBadges() {
+    _isNewHighScore = false;
+    _newlyUnlockedStage = null;
+    _newlyCompletedMissions = const <MissionProgress>[];
+    _runCommitted = false;
+  }
+
+  void _dispatchAction(PlayerAction action) {
+    final List<RunEvent> events = _simulation.dispatch(action);
+    if (events.isEmpty) {
+      return;
     }
-    _safeNotify();
+    _audio.handleEvents(events, isNewHighScore: _isNewHighScore);
+    _syncSkillNotifier(force: true);
+  }
+
+  void _syncSkillNotifier({bool force = false}) {
+    final SkillLoadoutState current = _simulation.skills;
+    final double quantizedDash =
+        (current.dashCooldownRemaining * 10).roundToDouble();
+    final double quantizedShield =
+        (current.shieldCooldownRemaining * 10).roundToDouble();
+
+    final bool stateFlipped =
+        skillsNotifier.value.isDashing != current.isDashing ||
+            skillsNotifier.value.shieldActive != current.shieldActive ||
+            skillsNotifier.value.doubleJumpAvailable !=
+                current.doubleJumpAvailable ||
+            skillsNotifier.value.isInvulnerable != current.isInvulnerable;
+
+    if (force ||
+        stateFlipped ||
+        quantizedDash != _lastNotifiedDashCd ||
+        quantizedShield != _lastNotifiedShieldCd) {
+      _lastNotifiedDashCd = quantizedDash;
+      _lastNotifiedShieldCd = quantizedShield;
+      skillsNotifier.value = current;
+    }
   }
 
   void _safeNotify() {
@@ -365,9 +301,8 @@ class GameViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    unawaited(_blinkSubscription?.cancel());
-    unawaited(_visionRepository.stopTracking());
-    unawaited(_audioRepository.dispose());
+    skillsNotifier.dispose();
+    unawaited(_audio.dispose());
     super.dispose();
   }
 }
