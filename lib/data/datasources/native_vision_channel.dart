@@ -9,9 +9,9 @@ class NativeVisionChannel {
     MethodChannel? controlChannel,
     EventChannel? eventsChannel,
   })  : _controlChannel = controlChannel ??
-            const MethodChannel('com.fauzan.winkwheelie/vision_control'),
+            const MethodChannel('com.zantech.winkwheelie/vision_control'),
         _eventsChannel = eventsChannel ??
-            const EventChannel('com.fauzan.winkwheelie/vision_events');
+            const EventChannel('com.zantech.winkwheelie/vision_events');
 
   final MethodChannel _controlChannel;
   final EventChannel _eventsChannel;

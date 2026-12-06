@@ -21,7 +21,7 @@
 ```markdown
 ## 🚲👁️ Wink Wheelie v1.0.0
 
-We are excited to launch **Wink Wheelie v1.0.0**, a complete ground-up rewrite from the discontinued Meta Spark AR prototype into a standalone, privacy-first **Flutter + Flame Engine + Native MediaPipe AR** mobile game!
+We are excited to launch **Wink Wheelie v1.0.0** (`com.zantech.winkwheelie`), a complete ground-up rewrite from the discontinued Meta Spark AR prototype into a standalone, privacy-first **Flutter + Flame Engine + Native MediaPipe AR** mobile game!
 
 ### ✨ Highlights
 - **Real-Time Eye-Blink Controls (AR Mode):** Zero-copy CameraX GPU preview (`720×1280`) + reusable-buffer `320×240` MediaPipe Face Landmarker `1.3.0` pipeline delivering ultra-low latency blink detection.

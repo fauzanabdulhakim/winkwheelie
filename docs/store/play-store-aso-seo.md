@@ -1,7 +1,7 @@
 # Panduan SEO & ASO (App Store Optimization) Google Play Store — **Wink Wheelie**
 
 > **Nama Aplikasi:** Wink Wheelie  
-> **Package / Application ID:** `com.fauzan.winkwheelie`  
+> **Package / Application ID:** `com.zantech.winkwheelie`  
 > **Kategori Google Play:** Game → Arkade (*Arcade*) atau Kasual (*Casual*)  
 > **Target Audiens:** Pemain game kasual/arkade, kreator konten TikTok/Reels/Shorts, penggemar game AR & *face-tracking*, segala usia (`Everyone` / `3+`).
 

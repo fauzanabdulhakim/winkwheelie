@@ -1,4 +1,4 @@
-package com.fauzan.winkwheelie
+package com.zantech.winkwheelie
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -17,8 +17,8 @@ import io.flutter.plugin.common.MethodChannel
  */
 class MainActivity : FlutterFragmentActivity() {
     companion object {
-        private const val CONTROL_CHANNEL = "com.fauzan.winkwheelie/vision_control"
-        private const val EVENTS_CHANNEL = "com.fauzan.winkwheelie/vision_events"
+        private const val CONTROL_CHANNEL = "com.zantech.winkwheelie/vision_control"
+        private const val EVENTS_CHANNEL = "com.zantech.winkwheelie/vision_events"
         private const val CAMERA_PERMISSION_REQUEST_CODE = 4012
     }
 

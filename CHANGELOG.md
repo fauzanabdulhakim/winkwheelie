@@ -5,7 +5,7 @@ All notable changes to **Wink Wheelie** are documented in this file.
 ## [1.0.0] - 2026-12-06
 
 ### Added
-- **Full Flutter + Flame Engine Architecture:** Clean Architecture + MVVM + TDD rewrite replacing the deprecated Meta Spark AR project (`legacy/spark_ar/`).
+- **Full Flutter + Flame Engine Architecture (`com.zantech.winkwheelie`):** Clean Architecture + MVVM + TDD rewrite replacing the deprecated Meta Spark AR project (`legacy/spark_ar/`).
 - **Zero-Copy Native Android Vision Bridge:** CameraX HD GPU texture preview (`720×1280`) paired with a low-latency `320×240` reusable-buffer MediaPipe Face Landmarker `1.3.0` (`LIVE_STREAM`, 52 blendshapes) pipeline.
 - **Full-Screen AR Mode & Tap Fallback:** Live front-camera sky backdrop when blink controls are enabled; camera automatically powers off with a sunny animated sky fallback when disabled.
 - **Dynamic 5-Phase Day Cycle:** Smooth color-interpolated transitions across Morning, Noon, Afternoon, Dusk, and Night with moving sun arc, twinkling stars, crescent moon, and automatic bicycle headlight beam.

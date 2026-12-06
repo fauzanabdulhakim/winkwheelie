@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.fauzan.winkwheelie"
+    namespace = "com.zantech.winkwheelie"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -16,7 +16,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.fauzan.winkwheelie"
+        applicationId = "com.zantech.winkwheelie"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         // MediaPipe tasks-vision 1.3.0 (dukungan penuh Android 16 KB page size) mensyaratkan minSdk 28

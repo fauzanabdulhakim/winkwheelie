@@ -1,4 +1,4 @@
-package com.fauzan.winkwheelie
+package com.zantech.winkwheelie
 
 import android.content.Context
 import android.graphics.Bitmap

@@ -21,7 +21,7 @@
 
 ## Overview
 
-**Wink Wheelie** (`com.fauzan.winkwheelie`) is a modern mobile AR arcade cycling game evolved from a legacy Meta Spark AR prototype (archived under `legacy/spark_ar/` following the Meta Spark shutdown on January 14, 2025).
+**Wink Wheelie** (`com.zantech.winkwheelie`) is a modern mobile AR arcade cycling game evolved from a legacy Meta Spark AR prototype (archived under `legacy/spark_ar/` following the Meta Spark shutdown on January 14, 2025).
 
 Instead of relying on proprietary social-filter runtimes, Wink Wheelie runs natively on Android & iOS with ultra-low latency on-device blink detection powered by **Google MediaPipe Face Landmarker** (52 facial blendshapes) and smooth 60–120 FPS 2D rendering via **Flame Engine**.
 
@@ -64,7 +64,7 @@ lib/
 │   ├── repositories/                          # VisionTracking, HighScore, & GameAudio contracts
 │   └── services/                              # BlinkDetector, GameEngine, EnvironmentDirector
 ├── data/
-│   ├── datasources/native_vision_channel.dart # MethodChannel & EventChannel (`com.fauzan.winkwheelie`)
+│   ├── datasources/native_vision_channel.dart # MethodChannel & EventChannel (`com.zantech.winkwheelie`)
 │   └── repositories/                          # NativeVision, SharedPreferences, & AssetAudio implementations
 └── presentation/
     ├── game/wink_wheelie_flame_game.dart      # Flame 2D renderer (day cycle, weather, parallax, particles)
@@ -74,7 +74,7 @@ lib/
 
 android/app/src/main/
 ├── assets/face_landmarker.task                # Official Google MediaPipe Face Landmarker model
-└── kotlin/com/fauzan/winkwheelie/
+└── kotlin/com/zantech/winkwheelie/
     ├── MainActivity.kt                        # FlutterFragmentActivity + Channels + Runtime Camera Permission
     └── FaceBlinkVisionManager.kt              # CameraX + MediaPipe 1.3.0 LIVE_STREAM + GPU SurfaceTexture
 
