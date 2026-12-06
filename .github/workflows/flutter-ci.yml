@@ -8,23 +8,23 @@ on:
 
 jobs:
   analyze-and-test:
-    name: Analisis Statis & Pengujian TDD
+    name: Static Analysis & Unit Tests
     runs-on: ubuntu-latest
     steps:
-      - name: Ambil kode sumber
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Siapkan Flutter SDK (stable)
+      - name: Setup Flutter SDK (stable)
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
 
-      - name: Pasang dependensi
+      - name: Install dependencies
         run: flutter pub get
 
-      - name: Jalankan analisis statis (flutter analyze)
+      - name: Run static analysis (flutter analyze)
         run: flutter analyze
 
-      - name: Jalankan seluruh pengujian unit & widget (flutter test)
+      - name: Run unit and widget tests (flutter test)
         run: flutter test --reporter expanded

@@ -1,18 +1,18 @@
-## Ringkasan Perubahan
+## Summary
 
-Jelaskan secara ringkas perubahan yang dilakukan dan tautkan isu terkait (mis. `Closes #12`).
+Briefly describe the changes introduced in this pull request and link any related issues (e.g., `Closes #12`).
 
-## Jenis Perubahan
+## Type of Change
 
-- [ ] Perbaikan bug (*Bug fix*)
-- [ ] Fitur baru (*New feature*)
-- [ ] Peningkatan performa / refaktorisasi
-- [ ] Dokumentasi / metadata rilis
+- [ ] Bug fix
+- [ ] New feature
+- [ ] Performance improvement / refactoring
+- [ ] Documentation / release hygiene
 
-## Checklist Kualitas
+## Verification Checklist
 
-- [ ] Mengikuti pola Clean Architecture + MVVM dan komentar kode berbahasa Indonesia
-- [ ] `flutter analyze` lulus dengan **0 isu**
-- [ ] `flutter test` lulus seluruh pengujian unit & widget
-- [ ] Tidak menyertakan file kredensial (`key.properties`, `*.jks`, `*.keystore`, `local.properties`)
-- [ ] Tidak menambahkan izin berbahaya/pelacak baru tanpa dasar privasi on-device
+- [ ] Follows Clean Architecture + MVVM layer boundaries
+- [ ] `flutter analyze` passes with **0 issues**
+- [ ] `flutter test` passes all unit and widget tests
+- [ ] No sensitive files staged (`key.properties`, `*.jks`, `*.keystore`, `local.properties`, `*.aab`, `*.apk`)
+- [ ] No unnecessary permissions or third-party trackers added

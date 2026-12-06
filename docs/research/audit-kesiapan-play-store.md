@@ -3,7 +3,7 @@
 > **Tanggal Audit:** 6 Desember 2026  
 > **Proyek:** Wink Wheelie (`com.zantech.winkwheelie`, versi `1.0.0+1`)  
 > **Stack Aktual:** Flutter `3.50.1` (Dart `3.14.0`) + Flame `1.38.2` + Native Android CameraX `1.4.1` + MediaPipe Tasks Vision `1.3.0` + AGP `9.3.1` + Gradle `9.5.0` + Kotlin `2.4.20` + NDK `28.2.13676358`  
-> **Ruang Lingkup:** Audit menyeluruh kebijakan resmi Google Play Store (2025–2026) berbasis sumber primer resmi, verifikasi biner ELF 16 KB & AAR lokal, serta inspeksi seluruh kode sumber Kotlin/Dart, Gradle, Manifest, aset game, dan aset Store Listing di `D:\Data\projectMobile\winkwheelie`.
+> **Ruang Lingkup:** Audit menyeluruh kebijakan resmi Google Play Store (2025–2026) berbasis sumber primer resmi, verifikasi biner ELF 16 KB & AAR lokal, serta inspeksi seluruh kode sumber Kotlin/Dart, Gradle, Manifest, aset game, dan aset Store Listing di repositori `winkwheelie`.
 
 ---
 
@@ -359,14 +359,14 @@ Selain persyaratan administratif Play Console, peninjau otomatis (Google Play Pr
 1. **Buat Upload Keystore & Konfigurasi Release Signing (`BLOCKER-01`):**
    - Jalankan di luar folder repo (atau simpan aman yang di-ignore `.gitignore`):
      ```powershell
-     keytool -genkey -v -keystore C:\Users\zhans\keys\winkwheelie-upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+     keytool -genkey -v -keystore /path/to/secure/winkwheelie-upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
      ```
    - Buat `android/key.properties` (jangan pernah di-commit!):
      ```properties
      storePassword=<PASSWORD_KEYSTORE>
      keyPassword=<PASSWORD_KEY>
      keyAlias=upload
-     storeFile=C:/Users/zhans/keys/winkwheelie-upload-keystore.jks
+     storeFile=/path/to/secure/winkwheelie-upload-keystore.jks
      ```
    - Perbarui `android/app/build.gradle.kts` untuk memuat `key.properties` ke `signingConfigs.create("release")` (fail-fast jika `key.properties` tidak ada pada task release, atau fallback hanya untuk debug) dan tambahkan `ndk { debugSymbolLevel = "SYMBOL_TABLE" }` pada `buildTypes.release`.
 2. **Tambahkan `android/app/proguard-rules.pro` (`BLOCKER-02`):**

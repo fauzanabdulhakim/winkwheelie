@@ -1,34 +1,35 @@
-# Panduan Kontribusi — Wink Wheelie
+# Contributing to Wink Wheelie
 
-Terima kasih atas minat Anda untuk berkontribusi pada pengembangan **Wink Wheelie** (`com.zantech.winkwheelie`)!
+Thank you for your interest in contributing to **Wink Wheelie** (`com.zantech.winkwheelie`)!
 
-## Standar Arsitektur & Kode
+## Engineering Standards
 
-Proyek ini menerapkan prinsip rekayasa perangkat lunak berikut:
-- **Clean Architecture + MVVM:** Pisahkan secara tegas lapisan `domain/` (pure Dart tanpa dependensi Flutter), `data/`, dan `presentation/`.
-- **Test-Driven Development (TDD):** Setiap perbaikan bug atau penambahan fitur pada domain/ViewModel wajib disertai pengujian unit atau widget pada folder `test/`.
-- **Komentar & Dokumentasi Bahasa Indonesia:** Gunakan Bahasa Indonesia yang jelas dan konsisten untuk komentar kode, pesan dokumentasi, dan catatan rilis.
-- **Privasi On-Device:** Jangan menambahkan izin sensitif yang tidak diperlukan (seperti `INTERNET`, `RECORD_AUDIO`, `AD_ID`, atau SDK pelacakan pihak ketiga) ke manifest rilis utama.
+This repository follows strict software engineering and privacy principles:
 
-## Alur Kontribusi
+- **Clean Architecture + MVVM:** Maintain strict boundaries between `domain/` (pure Dart with zero Flutter dependencies), `data/`, and `presentation/`.
+- **Test-Driven Development (TDD):** Bug fixes and new domain or ViewModel behaviors must include unit or widget tests under `test/`.
+- **On-Device Privacy First:** Do not introduce unnecessary permissions (`INTERNET`, `RECORD_AUDIO`, location, `AD_ID`) or third-party tracking/analytics SDKs into production release manifests.
+- **Zero Secrets in Git:** Never stage or commit upload keystores (`*.jks`, `*.keystore`), `android/key.properties`, `android/local.properties`, certificates, `.env` files, or release binaries (`*.aab`, `*.apk`, `*.ipa`).
 
-1. **Fork** repositori ini dan buat branch baru dari `master`:
+## Pull Request Workflow
+
+1. Fork the repository and create a feature or fix branch from `master`:
    ```bash
-   git checkout -b feat/nama-fitur-anda
+   git checkout -b feat/your-feature-name
    ```
-2. Pastikan seluruh dependensi terpasang:
+2. Install dependencies:
    ```bash
    flutter pub get
    ```
-3. Lakukan perubahan kode disertai unit/widget test terkait.
-4. Verifikasi kualitas kode sebelum membuka Pull Request:
+3. Implement your changes along with corresponding unit or widget tests.
+4. Run all verification checks locally before opening a pull request:
    ```bash
    flutter analyze
    flutter test
    ```
-5. Pastikan **tidak ada** file sensitif (`key.properties`, `*.jks`, `*.keystore`, `local.properties`) yang ikut ter-stage.
-6. Buka **Pull Request** dengan deskripsi perubahan yang ringkas, jelas, dan tautkan isu terkait bila ada.
+5. Double-check `git status` to ensure no local configuration, keystore, or build artifacts are staged.
+6. Open a pull request with a clear summary of your changes and link any related issue.
 
-## Pelaporan Bug & Permintaan Fitur
+## Reporting Bugs & Requesting Features
 
-Gunakan template resmi yang tersedia di halaman [GitHub Issues](https://github.com/fauzanabdulhakim/winkwheelie/issues) agar informasi perangkat, versi Android/Flutter, dan langkah reproduksi terdokumentasi lengkap.
+Please use the structured forms in [GitHub Issues](https://github.com/fauzanabdulhakim/winkwheelie/issues) so device details, OS/Flutter versions, and reproduction steps are clearly documented.

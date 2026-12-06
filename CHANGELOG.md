@@ -1,38 +1,42 @@
-# Catatan Perubahan (Changelog)
+# Changelog
 
-Seluruh perubahan penting pada **Wink Wheelie** (`com.zantech.winkwheelie`) dicatat dalam dokumen ini mengikuti format [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [Semantic Versioning](https://semver.org/lang/id/).
+All notable changes to **Wink Wheelie** (`com.zantech.winkwheelie`) are documented in this file.
 
-## [Unreleased] — Persiapan Rilis Google Play Store
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-### Ditambahkan
-- **Konfigurasi Signing Rilis & Simbol Debug Native:** Dukungan pembacaan `android/key.properties` otomatis pada `android/app/build.gradle.kts`, template aman `android/key.properties.example`, dan `ndk { debugSymbolLevel = "SYMBOL_TABLE" }` untuk Android Vitals Play Console.
-- **Aturan R8 / ProGuard Produksi (`android/app/proguard-rules.pro`):** Aturan *keep* komprehensif untuk `com.google.mediapipe.**`, JNI `native <methods>`, Protobuf Lite (`GeneratedMessageLite`), dan jembatan native `com.zantech.winkwheelie`.
-- **Prominent Disclosure & Kebijakan Privasi Resmi:** Overlay persetujuan privasi kamera saat *cold start* pertama (`CameraDisclosureOverlay`), dialog Kebijakan Privasi in-app di `StartMenuOverlay`, dokumen resmi `PRIVACY_POLICY.md`, serta halaman statis `docs/privacy-policy.html` siap GitHub Pages.
-- **Penanganan Izin Kamera Ditolak Permanen:** Deteksi `permanentlyDenied` di `MainActivity.kt` disertai method native `openAppSettings` (`ACTION_APPLICATION_DETAILS_SETTINGS`) dan tombol cepat *"Buka Pengaturan Izin Kamera"* di UI.
-- **Standar Repositori Publik Profesional:** Penambahan `LICENSE` (MIT), `CONTRIBUTING.md`, `SECURITY.md`, template GitHub Issue/PR, workflow GitHub Actions CI (`flutter-ci.yml`), serta laporan audit primer [`docs/research/audit-kesiapan-play-store.md`](docs/research/audit-kesiapan-play-store.md).
-- **Cakupan Pengujian TDD Diperluas (24 Pengujian):** Menambahkan pengujian unit & widget untuk Prominent Disclosure, pencegahan race condition lifecycle izin kamera, `permanentlyDenied`, dialog privasi, dan tata letak Game Over landscape bebas overflow.
+## [Unreleased]
 
-### Diperbaiki
-- **Race Condition Izin Kamera Pertama Kali:** Menghilangkan bentrokan `ALREADY_STARTING` antara `AppLifecycleState.inactive` saat dialog izin sistem muncul dengan `MainActivity.onRequestPermissionsResult()`, serta antrean `pendingStartResults` yang aman.
-- **Keamanan Thread Native & Orphan Camera Bind (`FaceBlinkVisionManager.kt`):** Sinkronisasi penutupan `faceLandmarker.close()` terhadap `analyzeFrame()` menggunakan `landmarkerLock` (mencegah risiko `SIGSEGV`), guard pembatalan `isStarting` pada callback asinkron CameraX, dan penyalinan buffer RGBA aman terhadap *row stride* perangkat tertentu.
-- **Edge-to-Edge Android 16 (API 36) & Rotasi Landscape:** Aktivasi eksplisit `edgeToEdge` di `main.dart` & `MainActivity.kt`, pembungkusan `SafeArea` pada seluruh menu overlay, penambahan `SingleChildScrollView` pada `GameOverOverlay`, serta pembaruan rotasi target CameraX saat orientasi layar/tablet berubah.
-- **Manifest Hardware Feature Filtering:** Menambahkan `android.hardware.camera` dan `android.hardware.camera.autofocus` dengan `android:required="false"` serta `android:allowBackup="false"` pada `AndroidManifest.xml`.
-- **Pembersihan Sisa Rename Folder & Metadata ASO:** Membersihkan referensi path lama `game_blink_sparkAr` / `blink_runner_ar` pada konfigurasi IDE & cache build, serta membersihkan kata promosi/merek pihak ketiga pada panduan ASO `docs/store/play-store-aso-seo.md`.
+### Changed
+- Standardized all public repository documentation (`README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`, `PRIVACY_POLICY.md`), GitHub Issue/PR templates, and CI workflow step labels to professional English.
+- Migrated GitHub Pages deployment from legacy branch-based Jekyll (`master:/docs`) to a dedicated GitHub Actions workflow (`.github/workflows/pages.yml`) publishing only `docs/site/` (`index.html` and `privacy-policy.html`), resolving the site root 404 and preventing internal research notes from being exposed as web pages.
+- Corrected technical documentation accuracy in `README.md` (explicit Android native AR vs. iOS Tap Mode fallback, Dart `^3.14.0` / Flutter `3.50+` requirement, horizontal mirror flip behavior, and live GitHub Actions CI status badge).
+- Hardened `.gitignore` with explicit exclusions for `*.aab`, `*.apk`, `*.ipa`, `*.pfx`, `*.cer`, `*.crt`, `*.mobileprovision`, `*.lic`, `*.license`, `*.secret`, and `secrets.*`.
+- Sanitized local workstation paths from archived research reports and updated `android/key.properties.example` to English placeholders.
+
+### Removed
+- Removed archived `legacy/spark_ar/` prototype directory containing obsolete Meta Spark AR files and third-party clipart textures to keep the MIT-licensed tree clean (historical commits remain preserved in Git history).
+- Removed redundant internal copy-paste helper `docs/github/about-and-release.md`.
 
 ---
 
 ## [1.0.0] - 2026-12-06
 
-### Ditambahkan
-- **Arsitektur Penuh Flutter + Flame Engine (`com.zantech.winkwheelie`):** Penulisan ulang total berbasis Clean Architecture + MVVM + TDD menggantikan prototipe Meta Spark AR (`legacy/spark_ar/`).
-- **Jembatan Vision Native Zero-Copy Android:** Pratinjau GPU CameraX HD (`720×1280`) dipadukan dengan pipeline analisis `320×240` *reusable buffer* menggunakan Google MediaPipe Face Landmarker `1.3.0` (`LIVE_STREAM`, 52 *blendshapes*).
-- **Mode AR Penuh & Mode Ketuk Layar:** Latar kamera depan penuh saat kontrol kedipan aktif, dan kamera otomatis nonaktif dengan latar langit animasi cerah saat dimatikan.
-- **Siklus 5 Fase Waktu & 5 Cuaca Dinamis:** Transisi halus Pagi, Siang, Sore, Senja, dan Malam (dengan bintang, bulan sabit, serta lampu sepeda otomatis) bersama cuaca Cerah, Berangin, Hujan, Salju, dan Badai Pasir.
-- **Animasi Pesepeda 6-Frame & Dunia Parallax:** Siklus gowes 4-frame 360°, lompat *wheelie*, mendarat *squash-and-stretch* dengan partikel debu ban, trotoar merah-putih simetris, dan tanaman parallax 1,15×.
-- **Mesin Audio Arkade:** BGM *looping* ceria + 6 efek suara terpisah dengan pemisahan `AndroidAudioFocus` dan tombol bisu persisten.
-- **Kit Branding & ASO Play Store:** Ikon master `1024×1024`, Android Adaptive Icon, 15 ukuran AppIcon iOS, ikon Play Store `512×512`, Feature Graphic `1024×500`, dan panduan ASO dwibahasa (`docs/store/play-store-aso-seo.md`).
+### Added
+- **Standalone Flutter + Flame Engine Architecture (`com.zantech.winkwheelie`):** Full Clean Architecture + MVVM + TDD rewrite replacing the discontinued Meta Spark AR prototype.
+- **Zero-Copy Native Android Vision Pipeline:** CameraX `1.4.1` HD GPU preview (`720×1280`) paired with a `320×240` reusable RGBA analysis pipeline running Google MediaPipe Face Landmarker `1.3.0` (`LIVE_STREAM`, 52 blendshapes) off the UI thread.
+- **Dual Play Modes:** Full AR front-camera backdrop with blink meter, sensitivity slider, and horizontal mirror toggle on Android, plus camera-free Tap Mode with animated sky scenery (automatic default on iOS).
+- **Dynamic 5-Phase Day Cycle & 5 Weather Systems:** Smooth transitions across Morning, Noon, Afternoon, Dusk, and Night (stars, crescent moon, automatic cyclist headlight) alongside Clear, Windy, Rain, Snow, and Sandstorm weather effects.
+- **6-Frame Cyclist Animation & Parallax World:** 4-frame 360° pedaling cycle, wheelie jump, squash-and-stretch landing with tire dust particles, symmetric sidewalk kerbs, and 1.15× parallax foliage.
+- **Arcade Audio Engine:** Looping BGM + 6 dedicated SFX with isolated `AndroidAudioFocus` and a persistent mute toggle.
+- **Google Play Store 2026 Compliance:**
+  - Android 16 (API 36) target with edge-to-edge `SafeArea` support across portrait, landscape, and tablet layouts.
+  - Verified 100% Android 16 KB Memory Page Size compliance (`tasks-vision:1.3.0`, `minSdk = 28`, `useLegacyPackaging = false`).
+  - Dynamic `android/key.properties` release signing support, `ndk { debugSymbolLevel = "SYMBOL_TABLE" }`, and MediaPipe R8/ProGuard rules (`android/app/proguard-rules.pro`).
+  - In-app Camera Prominent Disclosure overlay, Privacy Policy dialog, permanent camera denial recovery via App Settings, and hosted HTTPS Privacy Policy page.
+  - Automated GitHub Actions CI (`flutter-ci.yml`) and 24 passing unit & widget tests across 5 test suites.
+- **Branding & Store Assets:** `1024×1024` master icon, Android Adaptive Icon, iOS AppIcon set, `512×512` Play Store icon, and `1024×500` Feature Graphic.
 
-### Diperbaiki
-- Menuntaskan seluruh 7 bug kritis dari prototipe Spark AR lama (tabrakan terbalik/skor palsu, batas skor `maxCount: 5`, randomizer rintangan rusak, loop Game Over tidak berhenti & restart 2 ketukan, double-blink di udara, layar Game Over putih polos, serta ukuran aset PNG yang belum terkompresi).
-- Memperbarui `com.google.mediapipe:tasks-vision` ke `1.3.0` dengan `useLegacyPackaging = false` sehingga mencapai **100% kepatuhan Android 16 KB Page Size** pada seluruh pustaka `.so` 64-bit.
-- Memperketat `.gitignore` terhadap file keystore, konfigurasi penandatanganan, dan kredensial lokal.
+### Fixed
+- Resolved all 7 legacy gameplay defects from the original Spark AR prototype (inverted collision/phantom score, `maxCount: 5` counter cap, broken obstacle randomizer, non-stopping Game Over loop & 2-tap restart, mid-air double-blink, untextured white Game Over card, and uncompressed PNG bloat).
+- Eliminated first-launch camera permission `ALREADY_STARTING` lifecycle race condition and synchronized `FaceBlinkVisionManager` native MediaPipe teardown with `landmarkerLock`.
+- Added `android:required="false"` camera hardware feature declarations, `android:allowBackup="false"`, and release-manifest stripping of transitive `INTERNET` and `datatransport` declarations.

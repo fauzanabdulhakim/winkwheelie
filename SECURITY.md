@@ -1,25 +1,25 @@
-# Kebijakan Keamanan — Wink Wheelie
+# Security Policy — Wink Wheelie
 
-## Versi yang Didukung
+## Supported Versions
 
-| Versi | Status Dukungan Keamanan |
+| Version | Security Support |
 | :--- | :---: |
-| `1.0.x` | Didukung aktif |
-| `< 1.0.0` (`legacy/spark_ar/`) | Diarsipkan (tidak didukung) |
+| `1.0.x` | Actively supported |
+| `< 1.0.0` (archived Spark AR prototype) | Unsupported (end-of-life) |
 
-## Prinsip Keamanan & Privasi Aplikasi
+## Security & Privacy Guarantees
 
-- **Pemrosesan Wajah 100% On-Device:** Seluruh analisis kamera melalui MediaPipe Face Landmarker berlangsung lokal di RAM tanpa penyimpanan permanen maupun pengiriman ke jaringan.
-- **Least Privilege:** Manifest rilis utama hanya mendeklarasikan `android.permission.CAMERA` (tanpa internet, tanpa mikrofon, tanpa lokasi, tanpa Advertising ID).
-- **Keamanan Kredensial Rilis:** Upload keystore (`*.jks`, `*.keystore`) dan `android/key.properties` dikecualikan dari kontrol versi melalui `.gitignore`.
+- **100% On-Device Face Processing:** Camera frames are analyzed strictly in volatile device RAM via Google MediaPipe Face Landmarker. No images, videos, landmarks, or biometric templates are written to storage or transmitted over the network.
+- **Least-Privilege Permissions:** Production release builds request only `android.permission.CAMERA` and explicitly remove transitive `INTERNET`, `ACCESS_NETWORK_STATE`, and `datatransport` entries.
+- **Credential & Keystore Hygiene:** Upload keystores (`*.jks`, `*.keystore`), signing configurations (`key.properties`), certificates, private keys, and release binaries are excluded from version control via `.gitignore` and have never been committed to Git history.
 
-## Melaporkan Kerentanan Keamanan
+## Reporting a Vulnerability
 
-Jika Anda menemukan celah keamanan, potensi kebocoran memori/data kamera, atau masalah privasi pada **Wink Wheelie**:
+If you discover a security vulnerability, native memory safety issue, or privacy concern in **Wink Wheelie**:
 
-1. **Jangan** mempublikasikan rincian eksploitasi secara terbuka di publik sebelum perbaikan dirilis.
-2. Laporkan melalui tab **Security Advisories** di repositori GitHub resmi:
+1. **Do not** disclose exploit details in public issues before a fix is available.
+2. Submit a private report via GitHub Security Advisories:
    https://github.com/fauzanabdulhakim/winkwheelie/security/advisories/new
-3. Sertakan deskripsi masalah, langkah reproduksi, versi aplikasi, dan versi Android/perangkat yang diuji.
+3. Include a clear description of the issue, reproduction steps, application version, and tested device/OS version.
 
-Kami menargetkan respons awal dalam waktu maksimal **3×24 jam** dan perbaikan terverifikasi pada rilis patch berikutnya.
+We aim to acknowledge reports within **72 hours** and ship a verified fix in the next patch release.

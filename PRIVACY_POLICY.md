@@ -1,95 +1,85 @@
-# Kebijakan Privasi — Wink Wheelie
+# Privacy Policy — Wink Wheelie
 
-**Terakhir diperbarui:** 6 Desember 2026  
-**Pengembang:** ZanTech (Fauzan Abdul Hakim)  
-**ID Paket Aplikasi:** `com.zantech.winkwheelie`  
-**Kontak:** [GitHub Issues — winkwheelie](https://github.com/fauzanabdulhakim/winkwheelie/issues)
-
----
-
-## 1. Ringkasan Komitmen Privasi
-
-**Wink Wheelie** adalah permainan arkade 2D *Augmented Reality* (AR) yang dirancang dengan prinsip **Privasi 100% di Perangkat (*On-Device Privacy*)**.
-
-Kami **tidak mengumpulkan, tidak menyimpan, tidak menjual, dan tidak membagikan** data pribadi, foto, video, maupun data biometrik wajah Anda kepada pihak mana pun.
+**Last updated:** December 6, 2026  
+**Developer:** ZanTech (Fauzan Abdul Hakim)  
+**Application ID:** `com.zantech.winkwheelie`  
+**Hosted Web Version:** https://fauzanabdulhakim.github.io/winkwheelie/privacy-policy.html  
+**Contact:** [GitHub Issues — winkwheelie](https://github.com/fauzanabdulhakim/winkwheelie/issues)
 
 ---
 
-## 2. Penggunaan Kamera & Pemrosesan Data Wajah (*Face Data*)
+## 1. Privacy Commitment
 
-### Mengapa Aplikasi Meminta Izin Kamera (`android.permission.CAMERA`)?
-Izin kamera depan digunakan **secara eksklusif** untuk fitur kontrol kedipan mata (*blink-to-jump*) dan menampilkan pratinjau kamera langsung sebagai latar langit permainan saat **Mode AR** diaktifkan.
+**Wink Wheelie** is a 2D Augmented Reality (AR) endless runner mobile game built on a strict **100% On-Device Privacy** architecture.
 
-### Bagaimana Data Wajah Diproses?
-1. **100% Lokal di Memori Perangkat (*On-Device*):**  
-   Setiap frame kamera diproses secara *real-time* di RAM perangkat menggunakan pustaka **Google MediaPipe Face Landmarker** (`face_landmarker.task`) yang tertanam lokal di dalam aplikasi.
-2. **Hanya Angka Skor Kedipan Sesaat:**  
-   Mesin MediaPipe hanya mengekstrak dua nilai numerik sementara (`eyeBlinkLeft` dan `eyeBlinkRight`) untuk memicu aksi lompat karakter sepeda. Frame gambar langsung dibuang dari memori setelah diproses.
-3. **Tanpa Perekaman, Penyimpanan, atau Pengunggahan:**  
-   - Tidak ada foto, tangkapan layar, video, *face mesh*, atau templat biometrik yang disimpan di penyimpanan internal/eksternal perangkat.
-   - Tidak ada data kamera atau wajah yang dikirim ke server pengembang maupun pihak ketiga. Versi rilis aplikasi ini **tidak meminta izin akses internet (`INTERNET`)**.
-4. **Kontrol Penuh Pengguna:**  
-   Anda dapat menolak izin kamera atau mematikan **Kontrol Kedipan Mata (AR)** kapan saja melalui menu permainan. Saat dimatikan, kamera depan langsung dihentikan sepenuhnya dan Anda tetap dapat bermain menggunakan **Mode Ketuk Layar** (*Tap Mode*).
+We **do not collect, store, sell, or share** your personal information, photographs, video recordings, or facial biometric data with any developer server or third party.
 
 ---
 
-## 3. Data yang Disimpan Secara Lokal di Perangkat
+## 2. Camera Permission & Face Data Processing
 
-Wink Wheelie hanya menyimpan preferensi permainan sederhana secara lokal pada perangkat Anda menggunakan `SharedPreferences` Android/iOS:
-- **Skor Tertinggi (`high_score`)**
-- **Tingkat Sensitivitas Kedipan (`sensitivity`)**
-- **Status Bisu Audio (`audio_muted`)**
-- **Status Persetujuan Informasi Kamera (`camera_disclosure_accepted`)**
+### Why does the app request `android.permission.CAMERA`?
+Front-camera access is used **exclusively** for real-time eye-blink jump detection and for rendering the live camera sky backdrop while **AR Mode** is enabled on Android.
 
-Data lokal ini tidak terhubung dengan identitas pribadi Anda, tidak dikirim keluar perangkat, dan dapat dihapus kapan saja melalui menu *Hapus Data Aplikasi* di Pengaturan Android atau dengan mencopot pemasangan aplikasi.
+### How is face data processed?
+1. **100% On-Device in Volatile RAM:**  
+   Every camera frame is processed locally in device memory using the bundled **Google MediaPipe Face Landmarker** model (`face_landmarker.task`).
+2. **Ephemeral Blink Scores Only:**  
+   MediaPipe extracts only two transient numeric blendshape values (`eyeBlinkLeft` and `eyeBlinkRight`) to trigger cyclist jumps. Each camera frame is discarded immediately after inference.
+3. **Zero Recording, Storage, or Upload:**  
+   - No photos, screenshots, videos, face meshes, landmarks, or biometric templates are saved to internal or external storage.
+   - No camera or facial data is ever transmitted to any server. Production release builds explicitly remove `INTERNET` and `ACCESS_NETWORK_STATE` permissions.
+4. **Full User Control:**  
+   You may decline camera access or turn off **AR Blink Control** at any time from the in-game menu. Turning AR off immediately releases the camera hardware and lets you keep playing in **Tap Mode**.
 
 ---
 
-## 4. Izin yang Tidak Digunakan
+## 3. Locally Stored Preferences
 
-Wink Wheelie menerapkan prinsip *least privilege* dan **tidak** meminta atau mengakses:
-- Akses Internet / Jaringan (pada versi rilis produksi)
-- Mikrofon / Rekaman Audio (`RECORD_AUDIO`)
-- Lokasi GPS / Lokasi Perkiraan
-- Kontak, SMS, Log Panggilan, atau File Penyimpanan Eksternal
+Wink Wheelie stores only simple, non-personal gameplay preferences locally on your device via `SharedPreferences`:
+- `high_score` — Your local best score
+- `sensitivity` — Your preferred blink sensitivity level
+- `audio_muted` — Your audio mute setting
+- `camera_disclosure_accepted` — Your in-app camera disclosure preference
+
+These values are not tied to your identity, never leave your device, and can be deleted at any time via your device's App Settings or by uninstalling the app.
+
+---
+
+## 4. Permissions Not Requested
+
+Following the principle of least privilege, Wink Wheelie does **not** request or access:
+- Internet or network access (`INTERNET`, `ACCESS_NETWORK_STATE`) in production release builds
+- Microphone / audio recording (`RECORD_AUDIO`)
+- GPS or approximate location
+- Contacts, SMS, call logs, or external storage files
 - Advertising ID (`AD_ID`)
 
 ---
 
-## 5. Iklan, Analitik, Akun Pengguna, & SDK Pihak Ketiga
+## 5. Ads, Analytics, Accounts & Third-Party SDKs
 
-- **Tanpa Iklan:** Aplikasi tidak menampilkan iklan pihak ketiga.
-- **Tanpa Analitik & Pelacakan:** Aplikasi tidak menyertakan SDK pelacakan perilaku atau *telemetry* eksternal.
-- **Tanpa Akun / Login:** Aplikasi dapat dimainkan sepenuhnya secara luring (*offline*) tanpa registrasi atau pembuatan akun.
-- **Pustaka Lokal:** Seluruh pustaka pihak ketiga yang digunakan (Flutter, Flame Engine, AndroidX CameraX, Google MediaPipe Tasks Vision, `audioplayers`, `shared_preferences`) beroperasi secara lokal di perangkat tanpa mengirim data pengguna ke server eksternal.
-
----
-
-## 6. Privasi Anak-Anak
-
-Wink Wheelie aman dimainkan oleh berbagai kalangan usia karena aplikasi ini tidak mengumpulkan informasi pribadi apa pun dari siapa pun, termasuk anak-anak di bawah usia 13 tahun, serta bebas dari iklan, pembelian dalam aplikasi, maupun fitur obrolan/interaksi daring.
+- **No Advertisements:** The app displays zero third-party ads.
+- **No Analytics or Trackers:** No behavioral tracking or telemetry SDKs are embedded.
+- **No User Accounts:** Play completely offline without registration or sign-in.
+- **On-Device Libraries Only:** Flutter, Flame Engine, AndroidX CameraX, Google MediaPipe Tasks Vision, `audioplayers`, and `shared_preferences` run locally without transmitting user data.
 
 ---
 
-## 7. Perubahan pada Kebijakan Privasi
+## 6. Children's Privacy
 
-Kami dapat memperbarui Kebijakan Privasi ini dari waktu ke waktu apabila terdapat penambahan fitur baru. Setiap perubahan akan ditampilkan pada halaman ini dengan tanggal pembaruan terbaru.
-
----
-
-## 8. Kontak
-
-Apabila Anda memiliki pertanyaan terkait Kebijakan Privasi ini, silakan hubungi pengembang melalui repositori resmi:
-- **Repositori & Dukungan:** https://github.com/fauzanabdulhakim/winkwheelie
-- **Pelaporan Isu Privasi:** https://github.com/fauzanabdulhakim/winkwheelie/issues
+Wink Wheelie is safe for general audiences and does not collect personal information from anyone, including children under 13. The app has no ads, no in-app purchases, and no online chat or multiplayer features.
 
 ---
 
-## Privacy Policy Summary (English)
+## 7. Changes to This Policy
 
-**Wink Wheelie (`com.zantech.winkwheelie`)** processes front-camera frames **100% locally on your device** in volatile memory (RAM) using Google MediaPipe Face Landmarker solely to detect real-time eye blinks (`eyeBlinkLeft` / `eyeBlinkRight`) for gameplay controls.
+We may update this Privacy Policy as new features are introduced. Updates will be published in this document and on the hosted Privacy Policy page with a revised date.
 
-- **No Face Data Collected, Stored, or Shared:** No photos, videos, facial landmarks, or biometric templates are ever recorded, saved to disk, or transmitted to any server.
-- **Offline & Zero Trackers:** The release build requests only `CAMERA` permission (no microphone, no location, no `INTERNET`, no `AD_ID`, no ads, no analytics, and no user accounts).
-- **Local Preferences Only:** Only your local high score, blink sensitivity, mute toggle, and disclosure preference are stored locally on your device via `SharedPreferences`.
-- **Optional Camera Usage:** You can disable AR mode at any time to shut down the camera completely and play via tap controls.
+---
+
+## 8. Contact
+
+If you have questions or privacy inquiries, please contact the developer via the official repository:
+- **Repository:** https://github.com/fauzanabdulhakim/winkwheelie
+- **Issue Tracker:** https://github.com/fauzanabdulhakim/winkwheelie/issues

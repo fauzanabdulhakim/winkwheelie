@@ -2,7 +2,7 @@
 
 > **Catatan Arsip:** Dokumen ini adalah studi historis pra-migrasi dari repositori lama `game_blink_sparkAr` (Meta Spark AR). Proyek telah selesai dimigrasi penuh menjadi **Wink Wheelie** pada folder `winkwheelie` dengan package `com.zantech.winkwheelie`. Untuk audit kesiapan rilis Google Play Store terkini, lihat [`audit-kesiapan-play-store.md`](audit-kesiapan-play-store.md).  
 > **Tanggal Audit:** 2026 (berbasis inspeksi langsung sumber primer repositori dan verifikasi dokumentasi resmi terkini)  
-> **Target Repositori Awal (Arsip):** `D:\Data\projectMobile\game_blink_sparkAr`  
+> **Target Repositori Awal (Arsip):** `game_blink_sparkAr` (arsip lokal)  
 > **Artefak Utama yang Diaudit:** `blink-game-tutorial.arproj`, `scripts/script.js`, `scripts/tsconfig.json`, 8 aset PNG di `textures/`, `README.md`, `AGENTS.md`, dan `docs/agents/*`  
 > **Status Platform Asal:** **Dihentikan Permanen (End-of-Life)** — Meta Spark Studio, Meta Spark Player, dan Meta Spark Hub ditutup resmi sejak **14 Januari 2025**.
 
@@ -19,7 +19,7 @@ Hasil audit sumber primer terhadap seluruh file repositori—termasuk pembongkar
 3. **Bug Pengacakan Rintangan (`Random(0.934, 2)`):** Meski proyek membundel 4 tekstur rintangan (`textureGroup [1-4]`), patch `Random` + `Round` hanya menghasilkan nilai `1` atau `2`. Dua aset rintangan (indeks `0` peti *loot* dan indeks `3` paku) tidak pernah terpilih oleh randomizer.
 4. **Loop Animasi Tidak Berhenti Saat Game Over & Bug Restart 2-Tap:** Status `Game Over` tidak memutus `Bg Loop.Enable` maupun `Collider_random.Enable`, dan tidak mereset posisi rintangan (`Loop Animation.Reset`). Untuk bermain lagi dari layar *Game Over*, pemain harus mengetuk layar **dua kali** dan berisiko langsung tertabrak saat *resume*.
 5. **Material Layar Game Over Tanpa Tekstur:** `mat_gameover` menonaktifkan tekstur difus (`isDiffuseTextureIdentifierEnabled: false`) dan `mat_gameover_bg` mengaktifkannya tanpa referensi `diffuseTextureName`, menghasilkan kotak putih polos (`diffuseFactor: 16777215`).
-6. **API Skrip Usang + Kebocoran Path Lokal:** `scripts/script.js` menggunakan API sinkron usang (`Scene.root.find()` dan `Patches.getScalarValue()`) yang dideprekasi sejak Spark AR v85+, serta menyisakan *dead code* `directionalLight0`. `scripts/tsconfig.json` membocorkan path Windows lokal (`C:/Users/fauza/AppData/Local/Temp/...`).
+6. **API Skrip Usang + Kebocoran Path Lokal:** `scripts/script.js` menggunakan API sinkron usang (`Scene.root.find()` dan `Patches.getScalarValue()`) yang dideprekasi sejak Spark AR v85+, serta menyisakan *dead code* `directionalLight0`. `scripts/tsconfig.json` membocorkan path Windows lokal (`C:/Users/<user>/AppData/Local/Temp/...`).
 7. **Pemborosan Aset Ekstrem:** **79,6% ukuran `.arproj`** (556,3 KB terkompresi dari 699,2 KB) adalah **5 font `.ttf` yatim** yang tidak pernah dipakai di scene. Dua PNG (`Bg.png` 2,85 MB dan `clipart-banana-pile-banana-4.png` 2,08 MB) diekspor **tanpa kompresi deflate** (lebih besar daripada ukuran raw RGBA-nya!).
 
 **Kesimpulan Kelayakan & Migrasi:**  
@@ -35,7 +35,7 @@ Karena **Meta Spark telah ditutup permanen sejak 14 Januari 2025**, file `.arpro
 
 ### 1.1 Struktur File & Riwayat Git
 
-Berdasarkan inspeksi langsung direktori `D:\Data\projectMobile\game_blink_sparkAr` dan `git log --stat`:
+Berdasarkan inspeksi langsung direktori arsip `game_blink_sparkAr` dan `git log --stat`:
 
 - **Riwayat Git (`master`):** Hanya terdiri dari **2 commit** yang dibuat pada hari yang sama (**30 Januari 2020** oleh `Fauzan Abdul Hakim`):
   1. `81b8ca0` (`13:33:12 +0700`): `"game blink"` — menambahkan `README.md` (1 baris: `"# game_blink_sparkAr"`).
@@ -46,7 +46,7 @@ Berdasarkan inspeksi langsung direktori `D:\Data\projectMobile\game_blink_sparkA
 | :--- | ---: | :--- | :--- |
 | `blink-game-tutorial.arproj` | 715.942 B (699,2 KB) | Arsip ZIP proyek Spark AR (`main.json` + 7 file `.ttf`) | File proyek utama (proprietary) |
 | `scripts/script.js` | 27 baris (~750 B) | Skrip JS Spark AR (hanya jembatan skor ke teks) | Aktif di `scripts_model` (API usang) |
-| `scripts/tsconfig.json` | 1 baris (251 B) | Konfigurasi TS auto-generated Spark AR | Non-portabel (path lokal `C:/Users/fauza/...`) |
+| `scripts/tsconfig.json` | 1 baris (251 B) | Konfigurasi TS auto-generated Spark AR | Non-portabel (path lokal `C:/Users/<user>/...`) |
 | `textures/Bg.png` | 2.852.904 B (2,72 MB) | Latar jalan raya + pohon (1024×695, RGBA 8-bit) | Dipakai oleh `mat_bg` (`bg1`, `bg2`) |
 | `textures/bersepeda-png-1.png` | 245.936 B (240,2 KB) | Sprite karakter frame 0 — posisi normal (722×784) | Dipakai `0-animation` (`mat_character`) |
 | `textures/bersepeda-png-2.png` | 183.170 B (178,9 KB) | Sprite karakter frame 1 — transisi turun (722×784) | Dipakai `0-animation` (`mat_character`) |
@@ -122,7 +122,7 @@ Temuan kode sumber:
 2. **Dead Code Sisa Template:** `Diagnostics` (baris 11), `directionalLight` (baris 16), dan `directionalLightIntensity` (baris 23) adalah sisa *boilerplate* default Spark AR Studio yang tidak dihapus.
 3. **Nihil Error Handling & Null Safety:** Tidak ada pengecekan apakah `counterNumber` atau `scoreNumber` berhasil ditemukan, dan tidak ada `try/catch`. Jika objek teks `number` diganti namanya di scene, skrip langsung *crash*.
 4. **Kebocoran Konfigurasi Lokal (`scripts/tsconfig.json:1`):**
-   - Berisi `"baseUrl": "C:/Users/fauza/AppData/Local/Temp/226224e851982f78cd4bffa2548ca1c291927a/skylight-typedefs"`.
+   - Berisi `"baseUrl": "C:/Users/<user>/AppData/Local/Temp/<hash>/skylight-typedefs"`.
    - File auto-generated ini tidak seharusnya di-commit ke Git (tidak ada `.gitignore` di repositori), membocorkan nama akun Windows lokal, dan mematahkan IntelliSense/type-checking di mesin pengembang lain.
 
 #### B. Analisis Arsitektur Patch Editor & Pola Desain
@@ -251,7 +251,7 @@ Semua elemen UI dibangun di dalam 4 `composition_model` (`width: 3.6`, `height: 
      - **Pemrosesan 100% On-Device:** Frame kamera dan koordinat landmark/blendshape wajah WAJIB diproses di memori lokal (*ephemeral*), tidak pernah disimpan ke disk, log, atau dikirim ke server.
      - **Kepatuhan Store & Regulasi:** Wajib mendeklarasikan penggunaan kamera (`android.permission.CAMERA`, `NSCameraUsageDescription` di iOS), mengisi **Google Play Data Safety** & **Apple App Privacy Nutrition Labels**, menyediakan *in-app consent* yang jelas sebelum membuka kamera, serta mematuhi **UU PDP (UU No. 27/2022 di Indonesia)** dan **GDPR/BIPA** terkait data biometrik/wajah (meski hanya deteksi kedipan *ephemeral* tanpa identifikasi identitas/biometric template).
 3. **Kebocoran Metadata Pengembang & Integritas:**
-   - `scripts/tsconfig.json:1` mengekspos path sistem lokal (`C:/Users/fauza/AppData/Local/Temp/...`).
+   - `scripts/tsconfig.json:1` mengekspos path sistem lokal (`C:/Users/<user>/AppData/Local/Temp/...`).
    - Tidak ada *dependency manager* (`package.json`), tidak ada `.gitignore`, dan tidak ada penyimpanan skor terenkripsi/anti-tamper (jika nanti ditambah *leaderboard* online, validasi skor sisi server wajib diterapkan).
 
 ---
