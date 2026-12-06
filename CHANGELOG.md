@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Full-Screen Exit Confirmation & Smart Back Handling:** Added a clean, full-screen solid-background exit confirmation page (`showExitConfirmationDialog`) without cards, brand headers, or icons, triggered on Back/`Escape` only outside active gameplay (lobby & Game Over), while pressing Back during active gameplay cleanly pauses the session. Added `GameViewModel.prepareAppExit()` to release camera and BGM resources before exiting.
+- **Full-Screen Responsive Game Lobby:** Redesigned `StartMenuOverlay` into a flat, solid-color edge-to-edge lobby supporting portrait and landscape/tablet layouts with unframed hero cyclist artwork, streamlined controls (`Kedipan Mata` switch), and updated icon-free action buttons across Pause and Game Over menus.
+
+### Fixed
+- **Release Mode R8 Crash (`IllegalStateException: no caller found on the stack`):** Preserved `com.google.common.flogger.**`, `com.google.mediapipe.**` (including `calculator.proto.*`), and `GeneratedMessageLite` subclasses in `android/app/proguard-rules.pro` so R8 full mode no longer inlines `StackBasedCallerFinder.findLoggingClass` into `FluentLogger.forEnclosingClass()`. Expanded `FaceBlinkVisionManager` initialization error handling to catch `Throwable`.
+- **Strict Blink-Only Input in Blink Mode:** Disabled manual screen-tap and `Space` jump triggers in `GameViewModel.triggerManualJump()` whenever Blink Mode (`blinkControlEnabled`) is enabled.
+
 ### Changed
 - Standardized all public repository documentation (`README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`, `PRIVACY_POLICY.md`), GitHub Issue/PR templates, and CI workflow step labels to professional English.
 - Migrated GitHub Pages deployment from legacy branch-based Jekyll (`master:/docs`) to a dedicated GitHub Actions workflow (`.github/workflows/pages.yml`) publishing only `docs/site/` (`index.html` and `privacy-policy.html`), resolving the site root 404 and preventing internal research notes from being exposed as web pages.

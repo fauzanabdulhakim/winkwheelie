@@ -68,6 +68,7 @@ class _StubVisionRepo implements VisionTrackingRepository {
   final bool livePreview;
   final bool permanentlyDenied;
   int openSettingsCalls = 0;
+  int stopTrackingCalls = 0;
   final StreamController<BlinkSample> _controller =
       StreamController<BlinkSample>.broadcast();
 
@@ -98,7 +99,9 @@ class _StubVisionRepo implements VisionTrackingRepository {
   }
 
   @override
-  Future<void> stopTracking() async {}
+  Future<void> stopTracking() async {
+    stopTrackingCalls++;
+  }
 
   @override
   Future<void> openAppSettings() async {
@@ -110,6 +113,7 @@ class _StubVisionRepo implements VisionTrackingRepository {
 
 class _NoopAudioRepo implements GameAudioRepository {
   bool _muted = false;
+  int stopBgmCalls = 0;
 
   @override
   bool get isMuted => _muted;
@@ -127,7 +131,9 @@ class _NoopAudioRepo implements GameAudioRepository {
   Future<void> resumeBgm() async {}
 
   @override
-  Future<void> stopBgm() async {}
+  Future<void> stopBgm() async {
+    stopBgmCalls++;
+  }
 
   @override
   Future<void> playJumpSfx() async {}
@@ -194,19 +200,41 @@ void main() {
       );
       await tester.pump();
 
-      // Saat kontrol kedipan ON -> background kamera full-screen & bilah status AR tampil tanpa overflow
+      // Saat kontrol kedipan ON di lobi -> lobi full-screen & background kamera tampil tanpa label Cari Wajah / AR Aktif / mode badge / tombol keluar
+      expect(find.byKey(const Key('lobby_full_screen')), findsOneWidget);
+      expect(find.byKey(const Key('lobby_hero_sprite')), findsOneWidget);
+      expect(find.text('Kedipan Mata'), findsOneWidget);
+      expect(find.text('Kontrol Kedipan Mata (AR)'), findsNothing);
       expect(find.byKey(const Key('ar_camera_full_background')), findsOneWidget);
-      expect(find.byKey(const Key('ar_blink_status_bar')), findsOneWidget);
+      expect(find.byKey(const Key('ar_blink_status_bar')), findsNothing);
+      expect(find.byKey(const Key('exit_app_button')), findsNothing);
+      expect(find.text('AR BLINK EDITION'), findsNothing);
+      expect(find.text('ARCADE TAP MODE'), findsNothing);
+      expect(find.text('Cari Wajah'), findsNothing);
+      expect(find.text('AR Aktif'), findsNothing);
 
-      // Matikan kontrol kedipan mata -> facecam full-screen & bilah status AR hilang total
+      // Mulai bermain saat AR ON -> gameplay bersih tanpa indikator AR/Cari Wajah & tanpa label SUASANA
+      await tester.ensureVisible(find.byKey(const Key('start_game_button')));
+      await tester.tap(find.byKey(const Key('start_game_button')));
+      await tester.pump();
+      expect(viewModel.status, GameStatus.playing);
+      expect(find.byKey(const Key('ar_blink_status_bar')), findsNothing);
+      expect(find.text('SUASANA'), findsNothing);
+      expect(find.text('Cari Wajah'), findsNothing);
+      expect(find.text('AR Aktif'), findsNothing);
+
+      // Kembali ke lobi lalu matikan kontrol kedipan mata -> facecam & bilah status AR hilang total
+      viewModel.returnToMenu();
       unawaited(viewModel.setBlinkControlEnabled(false));
       await tester.pump();
       await tester.pump();
 
       expect(find.byKey(const Key('ar_camera_full_background')), findsNothing);
       expect(find.byKey(const Key('ar_blink_status_bar')), findsNothing);
+      expect(find.text('ARCADE TAP MODE'), findsNothing);
 
       // Alur Start -> Playing -> Pause -> GameOver -> 1-Tap Restart tetap mulus
+      await tester.ensureVisible(find.byKey(const Key('start_game_button')));
       await tester.tap(find.byKey(const Key('start_game_button')));
       await tester.pump();
 
@@ -218,6 +246,20 @@ void main() {
       await tester.tap(find.byKey(const Key('pause_button')));
       await tester.pump();
       expect(find.text('PERMAINAN DIJEDA'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('resume_game_button')),
+          matching: find.byType(Icon),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('pause_restart_button')),
+          matching: find.byType(Icon),
+        ),
+        findsNothing,
+      );
 
       await tester.tap(find.byKey(const Key('resume_game_button')));
       await tester.pump();
@@ -236,6 +278,15 @@ void main() {
 
       expect(viewModel.status, GameStatus.gameOver);
       expect(find.text('GAME OVER'), findsOneWidget);
+      expect(find.text('Kembali ke Menu Utama'), findsOneWidget);
+      expect(find.text('Menu & Kalibrasi Kedipan'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('restart_game_button')),
+          matching: find.byType(Icon),
+        ),
+        findsNothing,
+      );
 
       await tester.tap(find.byKey(const Key('restart_game_button')));
       await tester.pump();
@@ -333,6 +384,135 @@ void main() {
       viewModel.tick(0.016);
       await tester.pump();
       expect(find.text('GAME OVER'), findsOneWidget);
+
+      viewModel.dispose();
+      await visionRepo.dispose();
+    },
+  );
+
+  testWidgets(
+    'Back saat bermain hanya menjeda tanpa konfirmasi keluar; konfirmasi keluar tampil di lobi tanpa ikon/merek dan membersihkan resource saat keluar',
+    (WidgetTester tester) async {
+      final _StubVisionRepo visionRepo = _StubVisionRepo(livePreview: true);
+      final _NoopAudioRepo audioRepo = _NoopAudioRepo();
+      final GameViewModel viewModel = GameViewModel(
+        engine: GameEngine(random: Random(11)),
+        blinkDetector: BlinkDetector(),
+        visionRepository: visionRepo,
+        highScoreRepository: _InMemoryScoreRepo(),
+        audioRepository: audioRepo,
+      );
+      int exitAppCalls = 0;
+
+      await viewModel.initialize();
+
+      // Uji juga pada layar landscape pendek agar dialog bebas RenderFlex overflow
+      tester.view.physicalSize = const Size(640, 360);
+      tester.view.devicePixelRatio = 1.0;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.25;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        tester.platformDispatcher.clearTextScaleFactorTestValue();
+      });
+
+      await tester.pumpWidget(
+        WinkWheelieApp(
+          viewModelOverride: viewModel,
+          autoInitialize: false,
+          cameraTextureOverride: const ColoredBox(color: Colors.black87),
+          onExitAppOverride: () async {
+            exitAppCalls++;
+          },
+        ),
+      );
+      await tester.pump();
+
+      // 1. Di lobi tidak ada tombol keluar; menekan Back sistem menampilkan halaman konfirmasi keluar
+      expect(find.byKey(const Key('exit_app_button')), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('exit_confirmation_backdrop')), findsOneWidget);
+      expect(find.byKey(const Key('exit_confirmation_dialog')), findsOneWidget);
+      // Pastikan konfirmasi keluar tampil 1 halaman bersih tanpa ikon, tanpa card, & tanpa teks merek
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('exit_confirmation_dialog')),
+          matching: find.byType(Icon),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('exit_confirmation_dialog')),
+          matching: find.textContaining('WINK WHEELIE'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('exit_confirmation_dialog')),
+          matching: find.textContaining('Wink Wheelie'),
+        ),
+        findsNothing,
+      );
+
+      // Pilih BATAL -> dialog tertutup dan aplikasi TIDAK keluar
+      await tester.tap(find.byKey(const Key('cancel_exit_app_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('exit_confirmation_dialog')), findsNothing);
+      expect(exitAppCalls, 0);
+
+      // 2. Mulai bermain lalu tekan tombol Back sistem -> HANYA menjeda permainan, TANPA konfirmasi keluar
+      viewModel.startGame();
+      await tester.pump();
+      expect(viewModel.status, GameStatus.playing);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(viewModel.status, GameStatus.paused);
+      expect(find.text('PERMAINAN DIJEDA'), findsOneWidget);
+      expect(find.byKey(const Key('exit_confirmation_dialog')), findsNothing);
+
+      // Tekan Back lagi saat masih dijeda -> tetap di menu jeda, tidak memunculkan konfirmasi keluar
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(viewModel.status, GameStatus.paused);
+      expect(find.byKey(const Key('exit_confirmation_dialog')), findsNothing);
+
+      // 3. Kembali ke lobi lalu tekan Back -> konfirmasi keluar tampil; pilih KELUAR membersihkan resource
+      viewModel.returnToMenu();
+      await tester.pump();
+      expect(viewModel.status, GameStatus.ready);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('exit_confirmation_backdrop')), findsOneWidget);
+      expect(find.byKey(const Key('exit_confirmation_dialog')), findsOneWidget);
+
+      final int stopTrackingBefore = visionRepo.stopTrackingCalls;
+      final int stopBgmBefore = audioRepo.stopBgmCalls;
+      await tester.tap(find.byKey(const Key('confirm_exit_app_button')));
+      await tester.pumpAndSettle();
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+
+      expect(find.byKey(const Key('exit_confirmation_dialog')), findsNothing);
+      expect(
+        <String, int>{
+          'stopTracking': visionRepo.stopTrackingCalls - stopTrackingBefore,
+          'stopBgm': audioRepo.stopBgmCalls - stopBgmBefore,
+          'exitApp': exitAppCalls,
+        },
+        <String, int>{
+          'stopTracking': 1,
+          'stopBgm': 1,
+          'exitApp': 1,
+        },
+      );
 
       viewModel.dispose();
       await visionRepo.dispose();

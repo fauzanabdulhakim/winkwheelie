@@ -16,12 +16,14 @@ class WinkWheelieApp extends StatefulWidget {
     this.viewModelOverride,
     this.autoInitialize = true,
     this.cameraTextureOverride,
+    this.onExitAppOverride,
   });
 
   /// Memungkinkan injeksi [GameViewModel] tiruan pada widget test.
   final GameViewModel? viewModelOverride;
   final bool autoInitialize;
   final Widget? cameraTextureOverride;
+  final Future<void> Function()? onExitAppOverride;
 
   @override
   State<WinkWheelieApp> createState() => _WinkWheelieAppState();
@@ -67,6 +69,7 @@ class _WinkWheelieAppState extends State<WinkWheelieApp> {
         viewModel: _viewModel,
         autoInitialize: widget.autoInitialize,
         cameraTextureOverride: widget.cameraTextureOverride,
+        onExitAppOverride: widget.onExitAppOverride,
       ),
     );
   }

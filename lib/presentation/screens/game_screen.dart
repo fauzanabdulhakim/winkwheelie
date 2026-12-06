@@ -8,6 +8,7 @@ import '../../domain/entities/game_status.dart';
 import '../game/wink_wheelie_flame_game.dart';
 import '../viewmodels/game_viewmodel.dart';
 import '../widgets/camera_ar_preview.dart';
+import '../widgets/exit_confirmation_dialog.dart';
 import '../widgets/game_hud_overlay.dart';
 import '../widgets/game_over_overlay.dart';
 import '../widgets/pause_menu_overlay.dart';
@@ -17,13 +18,14 @@ import '../widgets/start_menu_overlay.dart';
 /// Layar utama Wink Wheelie yang menggabungkan:
 /// - Lapisan 1: Kamera AR full-screen (`ArCameraBackground`) HANYA saat kontrol kedipan aktif.
 /// - Lapisan 2: Arena Flame 2D Canvas (transparan saat AR aktif, latar arcade penuh saat AR off).
-/// - Lapisan 3: HUD responsif + bilah meteran kedipan (hanya saat AR aktif) + menu overlay.
+/// - Lapisan 3: HUD responsif (saat bermain/jeda) + lobi/menu overlay.
 class GameScreen extends StatefulWidget {
   const GameScreen({
     super.key,
     required this.viewModel,
     this.autoInitialize = true,
     this.cameraTextureOverride,
+    this.onExitAppOverride,
   });
 
   final GameViewModel viewModel;
@@ -34,6 +36,9 @@ class GameScreen extends StatefulWidget {
   /// Pengganti widget GPU [Texture] khusus lingkungan uji headless.
   final Widget? cameraTextureOverride;
 
+  /// Pengganti aksi penutupan aplikasi (`SystemNavigator.pop`) untuk pengujian widget.
+  final Future<void> Function()? onExitAppOverride;
+
   @override
   State<GameScreen> createState() => _GameScreenState();
 }
@@ -41,6 +46,7 @@ class GameScreen extends StatefulWidget {
 class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   late final WinkWheelieFlameGame _flameGame;
   final FocusNode _keyboardFocusNode = FocusNode();
+  bool _isExitDialogOpen = false;
 
   @override
   void initState() {
@@ -73,18 +79,68 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  /// Menangani tombol/gestur Back sistem atau tombol Escape:
+  /// - Saat permainan sedang berjalan (`playing`): hanya menjeda permainan.
+  /// - Saat permainan dijeda (`paused`): tetap di menu jeda tanpa memicu keluar.
+  /// - Di luar permainan aktif (`ready` / lobi atau `gameOver`): tampilkan konfirmasi keluar.
+  Future<void> _handleBackRequest() async {
+    final GameStatus status = widget.viewModel.status;
+    if (status == GameStatus.playing) {
+      widget.viewModel.pauseGame();
+      return;
+    }
+    if (status == GameStatus.paused) {
+      return;
+    }
+    await _handleExitRequest();
+  }
+
+  /// Menampilkan halaman konfirmasi sebelum menutup aplikasi dan membersihkan
+  /// sesi kamera/audio secara aman bila pengguna menyetujui keluar.
+  Future<void> _handleExitRequest() async {
+    if (_isExitDialogOpen || !mounted) {
+      return;
+    }
+    _isExitDialogOpen = true;
+    try {
+      final bool shouldExit = await showExitConfirmationDialog(context);
+      if (!shouldExit || !mounted) {
+        return;
+      }
+      await widget.viewModel.prepareAppExit();
+      if (widget.onExitAppOverride != null) {
+        await widget.onExitAppOverride!();
+      } else {
+        await SystemNavigator.pop(animated: true);
+      }
+    } finally {
+      _isExitDialogOpen = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return KeyboardListener(
-      focusNode: _keyboardFocusNode,
-      autofocus: true,
-      onKeyEvent: (KeyEvent event) {
-        if (event is KeyDownEvent &&
-            event.logicalKey == LogicalKeyboardKey.space) {
-          widget.viewModel.triggerManualJump();
+    return PopScope<Object?>(
+      canPop: false,
+      onPopInvokedWithResult: (bool didPop, Object? _) {
+        if (!didPop) {
+          unawaited(_handleBackRequest());
         }
       },
-      child: Scaffold(
+      child: KeyboardListener(
+        focusNode: _keyboardFocusNode,
+        autofocus: true,
+        onKeyEvent: (KeyEvent event) {
+          if (event is! KeyDownEvent) {
+            return;
+          }
+          if (event.logicalKey == LogicalKeyboardKey.space) {
+            widget.viewModel.triggerManualJump();
+          } else if (event.logicalKey == LogicalKeyboardKey.escape) {
+            unawaited(_handleBackRequest());
+          }
+        },
+        child: Scaffold(
         body: AnimatedBuilder(
           animation: widget.viewModel,
           builder: (BuildContext context, _) {
@@ -106,83 +162,53 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                 // Lapisan 2: Arena permainan 2D Flame Engine (60–120 FPS)
                 GameWidget<WinkWheelieFlameGame>(game: _flameGame),
 
-                // Lapisan 3: HUD & Bilah Status Kedipan responsif (bebas overflow)
-                SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        if (vm.status == GameStatus.playing ||
-                            vm.status == GameStatus.paused)
-                          GameHudOverlay(
-                            score: vm.score,
-                            highScore: vm.highScore,
-                            speedMultiplier: vm.speedMultiplier,
-                            environmentLabel:
-                                '${vm.environment.currentPhase.displayName} • ${vm.environment.weather.displayName}',
-                            isAudioMuted: vm.isAudioMuted,
-                            onToggleMute: () {
-                              unawaited(vm.toggleAudioMuted());
-                            },
-                            onPausePressed: vm.pauseGame,
-                          ),
-                        if (vm.blinkControlEnabled) ...<Widget>[
-                          if (vm.status == GameStatus.playing ||
-                              vm.status == GameStatus.paused)
-                            const SizedBox(height: 10),
-                          Align(
-                            alignment: Alignment.topRight,
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 230),
-                              child: ArBlinkStatusBar(
-                                key: const Key('ar_blink_status_bar'),
-                                session: vm.visionSession,
-                                latestSample: vm.latestSample,
-                                closeThreshold: vm.closeThreshold,
-                                onRetryCamera: () {
-                                  unawaited(vm.startVisionTracking());
-                                },
-                                onOpenAppSettings: () {
-                                  unawaited(vm.openCameraPermissionSettings());
-                                },
-                                onFlipCamera: vm.toggleFlipCameraHorizontal,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
+                // Lapisan 3: HUD responsif saat bermain/jeda (bersih tanpa label Suasana maupun indikator AR)
+                if (vm.status == GameStatus.playing ||
+                    vm.status == GameStatus.paused)
+                  SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: GameHudOverlay(
+                          score: vm.score,
+                          highScore: vm.highScore,
+                          speedMultiplier: vm.speedMultiplier,
+                          isAudioMuted: vm.isAudioMuted,
+                          onToggleMute: () {
+                            unawaited(vm.toggleAudioMuted());
+                          },
+                          onPausePressed: vm.pauseGame,
+                        ),
+                      ),
                     ),
                   ),
-                ),
 
-                // Lapisan 4: Overlay Menu sesuai status permainan (dibungkus SafeArea untuk Edge-to-Edge API 36)
+                // Lapisan 4: Lobi full-screen & Overlay Menu sesuai status permainan
                 if (vm.status == GameStatus.ready)
-                  SafeArea(
-                    child: StartMenuOverlay(
-                      highScore: vm.highScore,
-                      sensitivity: vm.blinkSensitivity,
-                      blinkControlEnabled: vm.blinkControlEnabled,
-                      isAudioMuted: vm.isAudioMuted,
-                      blinkPulseCount: vm.blinkPulseCount,
-                      visionSession: vm.visionSession,
-                      onStartPressed: vm.startGame,
-                      onSensitivityChanged: (double value) {
-                        unawaited(vm.updateBlinkSensitivity(value));
-                      },
-                      onBlinkToggleChanged: (bool enabled) {
-                        unawaited(vm.setBlinkControlEnabled(enabled));
-                      },
-                      onAudioTogglePressed: () {
-                        unawaited(vm.toggleAudioMuted());
-                      },
-                      onOpenAppSettings: () {
-                        unawaited(vm.openCameraPermissionSettings());
-                      },
-                      onOpenPrivacyPolicy: () {
-                        unawaited(showPrivacyPolicyDialog(context));
-                      },
-                    ),
+                  StartMenuOverlay(
+                    highScore: vm.highScore,
+                    sensitivity: vm.blinkSensitivity,
+                    blinkControlEnabled: vm.blinkControlEnabled,
+                    isAudioMuted: vm.isAudioMuted,
+                    blinkPulseCount: vm.blinkPulseCount,
+                    visionSession: vm.visionSession,
+                    onStartPressed: vm.startGame,
+                    onSensitivityChanged: (double value) {
+                      unawaited(vm.updateBlinkSensitivity(value));
+                    },
+                    onBlinkToggleChanged: (bool enabled) {
+                      unawaited(vm.setBlinkControlEnabled(enabled));
+                    },
+                    onAudioTogglePressed: () {
+                      unawaited(vm.toggleAudioMuted());
+                    },
+                    onOpenAppSettings: () {
+                      unawaited(vm.openCameraPermissionSettings());
+                    },
+                    onOpenPrivacyPolicy: () {
+                      unawaited(showPrivacyPolicyDialog(context));
+                    },
                   ),
 
                 if (vm.status == GameStatus.paused)
@@ -230,6 +256,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
             );
           },
         ),
+      ),
       ),
     );
   }

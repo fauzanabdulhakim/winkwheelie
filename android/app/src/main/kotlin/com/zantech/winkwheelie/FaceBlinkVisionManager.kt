@@ -119,7 +119,7 @@ class FaceBlinkVisionManager(
 
         try {
             initFaceLandmarker()
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             isStarting.set(false)
             Log.e(TAG, "Gagal inisialisasi MediaPipe FaceLandmarker", e)
             onError("MEDIAPIPE_INIT_ERROR", "Gagal memuat model MediaPipe: ${e.message}")
