@@ -11,7 +11,7 @@ enum RunnerPose {
   landing,
 }
 
-/// Entitas karakter utama pesepeda beserta kondisi fisika vertikal dan fase animasinya.
+/// Entitas Runner (pesepeda) beserta kondisi fisika vertikal, pose animasi, dan status buff.
 class RunnerEntity {
   const RunnerEntity({
     required this.x,
@@ -20,6 +20,11 @@ class RunnerEntity {
     required this.isGrounded,
     required this.pedalElapsedSeconds,
     this.landingRemainingSeconds = 0.0,
+    this.width = GameConfig.runnerWidth,
+    this.height = GameConfig.runnerHeight,
+    this.isDashing = false,
+    this.hasShield = false,
+    this.isInvulnerable = false,
   });
 
   /// Durasi pose mendarat (detik) saat roda kembali menyentuh aspal.
@@ -28,15 +33,22 @@ class RunnerEntity {
   /// Durasi per frame dalam siklus gowes 4-frame pada kecepatan dasar.
   static const double pedalFrameDuration = 0.08;
 
-  /// Membuat kondisi awal pesepeda menapak sempurna di garis tanah.
-  factory RunnerEntity.initial() {
-    return const RunnerEntity(
-      x: GameConfig.runnerX,
-      bottomY: GameConfig.groundY,
+  /// Membuat kondisi awal Runner menapak sempurna di garis tanah.
+  factory RunnerEntity.initial({
+    double x = GameConfig.runnerX,
+    double groundY = GameConfig.groundY,
+    double width = GameConfig.runnerWidth,
+    double height = GameConfig.runnerHeight,
+  }) {
+    return RunnerEntity(
+      x: x,
+      bottomY: groundY,
       velocityY: 0.0,
       isGrounded: true,
       pedalElapsedSeconds: 0.0,
       landingRemainingSeconds: 0.0,
+      width: width,
+      height: height,
     );
   }
 
@@ -46,11 +58,16 @@ class RunnerEntity {
   final bool isGrounded;
   final double pedalElapsedSeconds;
   final double landingRemainingSeconds;
+  final double width;
+  final double height;
+  final bool isDashing;
+  final bool hasShield;
+  final bool isInvulnerable;
 
-  double get width => GameConfig.runnerWidth;
-  double get height => GameConfig.runnerHeight;
   double get topY => bottomY - height;
   double get rightX => x + width;
+  double get centerX => x + (width * 0.5);
+  double get centerY => topY + (height * 0.5);
 
   /// Menentukan pose sprite berdasarkan status lompat, mendarat, dan siklus gowes 4-frame.
   RunnerPose get pose {
@@ -74,13 +91,17 @@ class RunnerEntity {
       ? 0.0
       : (landingRemainingSeconds / landingPoseDuration).clamp(0.0, 1.0);
 
-  /// Menghitung hitbox karakter dengan inset agar tidak mudah tertabrak bagian kosong sprite.
-  HitboxRect toHitbox() {
+  /// Menghitung hitbox Runner dengan inset agar tidak mudah tertabrak bagian kosong sprite.
+  HitboxRect toHitbox({
+    double insetX = GameConfig.runnerHitboxInsetX,
+    double insetTop = GameConfig.runnerHitboxInsetTop,
+    double insetBottom = GameConfig.runnerHitboxInsetBottom,
+  }) {
     return HitboxRect(
-      left: x + GameConfig.runnerHitboxInsetX,
-      top: topY + GameConfig.runnerHitboxInsetTop,
-      right: rightX - GameConfig.runnerHitboxInsetX,
-      bottom: bottomY - GameConfig.runnerHitboxInsetBottom,
+      left: x + insetX,
+      top: topY + insetTop,
+      right: rightX - insetX,
+      bottom: bottomY - insetBottom,
     );
   }
 
@@ -91,6 +112,9 @@ class RunnerEntity {
     bool? isGrounded,
     double? pedalElapsedSeconds,
     double? landingRemainingSeconds,
+    bool? isDashing,
+    bool? hasShield,
+    bool? isInvulnerable,
   }) {
     return RunnerEntity(
       x: x ?? this.x,
@@ -100,6 +124,11 @@ class RunnerEntity {
       pedalElapsedSeconds: pedalElapsedSeconds ?? this.pedalElapsedSeconds,
       landingRemainingSeconds:
           landingRemainingSeconds ?? this.landingRemainingSeconds,
+      width: width,
+      height: height,
+      isDashing: isDashing ?? this.isDashing,
+      hasShield: hasShield ?? this.hasShield,
+      isInvulnerable: isInvulnerable ?? this.isInvulnerable,
     );
   }
 }

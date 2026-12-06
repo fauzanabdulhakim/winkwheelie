@@ -1,4 +1,21 @@
-/// Kontrak layanan audio permainan (BGM dan SFX) berbasis Clean Architecture.
+/// Jenis efek suara (SFX) permainan di balik audio seam.
+enum SoundEffect {
+  jump,
+  land,
+  score,
+  gameOver,
+  newRecord,
+  button,
+  dash,
+  shieldOn,
+  shieldBreak,
+  smash,
+  collectible,
+  combo,
+  stageUp,
+}
+
+/// Kontrak port audio backend (BGM dan SFX) di balik audio seam.
 abstract interface class GameAudioRepository {
   bool get isMuted;
 
@@ -7,11 +24,6 @@ abstract interface class GameAudioRepository {
   Future<void> pauseBgm();
   Future<void> resumeBgm();
   Future<void> stopBgm();
-  Future<void> playJumpSfx();
-  Future<void> playLandSfx();
-  Future<void> playScoreSfx();
-  Future<void> playGameOverSfx();
-  Future<void> playNewRecordSfx();
-  Future<void> playButtonSfx();
+  Future<void> playSfx(SoundEffect effect);
   Future<void> dispose();
 }

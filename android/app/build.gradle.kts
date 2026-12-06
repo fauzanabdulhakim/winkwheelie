@@ -6,13 +6,24 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// Muat konfigurasi penandatanganan rilis dari android/key.properties bila tersedia.
+// Muat konfigurasi penandatanganan rilis dari android/key.properties.
 // File key.properties dikecualikan dari Git melalui .gitignore demi keamanan kredensial.
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
 val hasReleaseKeystore = keystorePropertiesFile.exists()
 if (hasReleaseKeystore) {
     keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
+}
+
+val isReleaseBuildRequested = gradle.startParameter.taskNames.any { task ->
+    task.contains("Release", ignoreCase = true)
+}
+if (isReleaseBuildRequested && !hasReleaseKeystore) {
+    throw GradleException(
+        "Build release diblokir: android/key.properties tidak ditemukan. " +
+            "Buat Upload Keystore release dan salin android/key.properties.example menjadi " +
+            "android/key.properties agar AAB/APK tidak ditandatangani dengan debug key."
+    )
 }
 
 android {
@@ -27,8 +38,8 @@ android {
 
     defaultConfig {
         applicationId = "com.zantech.winkwheelie"
-        // MediaPipe tasks-vision 1.3.0 (dukungan penuh Android 16 KB page size) mensyaratkan minSdk 28
-        minSdk = 28
+        // Mode ketuk layar murni kompatibel luas mulai Android 7.0 (API 24) hingga Android 16 (API 36)
+        minSdk = 24
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -41,7 +52,11 @@ android {
                 require(!storeFilePath.isNullOrBlank()) {
                     "Properti 'storeFile' wajib diisi pada android/key.properties"
                 }
-                storeFile = file(storeFilePath)
+                val resolvedStoreFile = file(storeFilePath)
+                require(resolvedStoreFile.exists()) {
+                    "File keystore tidak ditemukan di: ${resolvedStoreFile.absolutePath}"
+                }
+                storeFile = resolvedStoreFile
                 storePassword = keystoreProperties.getProperty("storePassword")
                 keyAlias = keystoreProperties.getProperty("keyAlias")
                 keyPassword = keystoreProperties.getProperty("keyPassword")
@@ -51,19 +66,13 @@ android {
 
     buildTypes {
         release {
-            // Gunakan Upload Keystore rilis dari android/key.properties; fallback ke debug hanya untuk uji lokal.
+            // Wajib memakai Upload Keystore release (bukan debug) saat membangun rilis Google Play.
             signingConfig = if (hasReleaseKeystore) {
                 signingConfigs.getByName("release")
             } else {
-                logger.warn(
-                    "PERINGATAN: android/key.properties belum ditemukan. " +
-                        "Build release ditandatangani dengan debug key (TIDAK dapat diunggah ke Google Play). " +
-                        "Salin android/key.properties.example menjadi android/key.properties sebelum rilis produksi."
-                )
                 signingConfigs.getByName("debug")
             }
 
-            // Aktifkan optimasi R8 & resource shrinking secara eksplisit bersama aturan MediaPipe
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -71,7 +80,7 @@ android {
                 "proguard-rules.pro"
             )
 
-            // Sertakan tabel simbol debug native (.so) ke dalam AAB agar Google Play Console tidak menampilkan peringatan
+            // Sertakan tabel simbol debug native (.so) ke dalam AAB untuk Google Play Console
             ndk {
                 debugSymbolLevel = "SYMBOL_TABLE"
             }
@@ -94,16 +103,4 @@ kotlin {
 
 flutter {
     source = "../.."
-}
-
-dependencies {
-    // CameraX untuk akses kamera depan berlatensi rendah (zero-copy preview & ImageAnalysis)
-    val cameraXVersion = "1.4.1"
-    implementation("androidx.camera:camera-core:$cameraXVersion")
-    implementation("androidx.camera:camera-camera2:$cameraXVersion")
-    implementation("androidx.camera:camera-lifecycle:$cameraXVersion")
-
-    // MediaPipe Tasks Vision resmi dengan dukungan penuh Android 16 KB page size
-    implementation("com.google.mediapipe:tasks-vision:1.3.0")
-    implementation("com.google.guava:guava:32.1.3-android")
 }
